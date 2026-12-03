@@ -13,6 +13,7 @@ export async function openApp({ locale = 'fr-CA', init } = {}) {
   // Google Fonts are not reachable in tests: fail them fast.
   await context.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
   if (init) await context.addInitScript(init);
+  context.setDefaultTimeout(5000);
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
