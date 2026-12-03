@@ -16,7 +16,8 @@ export function detectLang(navLang) {
 
 export function setLang(lang) { current = LANGS.includes(lang) ? lang : 'fr'; }
 export function getLang() { return current; }
-export const getLocale = () => LOCALES[current];
+export const localeOf = (lang) => LOCALES[lang] ?? LOCALES.fr;
+export const getLocale = () => localeOf(current);
 
 export function t(key, vars) {
   const raw = DICTS[current][key] ?? fr[key] ?? key;
