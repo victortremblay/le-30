@@ -33,6 +33,14 @@ L'app note chaque tour, applique les règles (pertes, gains, punitions en cascad
 
 Les données restent sur l'appareil (`localStorage`). L'exportation sert de copie de sécurité et de moyen de transfert vers un autre appareil.
 
+## Installer l'app
+
+L'app est publiée sur **https://victortremblay.github.io/le-30/**.
+
+Ouvre cette adresse sur ton téléphone, puis choisis « Ajouter à l'écran d'accueil » (ou « Installer l'application ») dans le menu du navigateur. Elle s'ouvre alors en plein écran et fonctionne sans réseau.
+
+Pour reprendre tes joueurs et tes parties de la version artifact, va dans Réglages et copie l'exportation. Ensuite, dans l'app installée, colle-la dans Importer et choisis Fusionner.
+
 ## Développement
 
 Prérequis : Node.js 20 ou plus récent.
@@ -40,11 +48,13 @@ Prérequis : Node.js 20 ou plus récent.
 ```bash
 npm install
 npm test           # tests du moteur (node:test)
-npm run build      # génère dist/le-30-v2.html et dist/preview.html
+npm run build      # génère dist/le-30-v2.html, dist/preview.html et dist/pwa/
 npm run e2e        # tests de l'interface dans Chromium (Playwright)
 ```
 
 `npm run build` produit un **seul fichier HTML autonome** : `dist/le-30-v2.html`. Le fichier `dist/preview.html` est la même page avec un squelette HTML complet, pour l'ouvrir directement dans un navigateur.
+
+`dist/pwa/` contient la version installable : manifeste, service worker hors ligne, icônes et polices incluses. Chaque fusion dans `main` la publie sur GitHub Pages grâce au workflow `.github/workflows/pages.yml`. Les icônes se régénèrent avec `node scripts/icons.mjs`.
 
 Les tests e2e lancent Chromium à `/opt/pw-browsers/chromium`. Ailleurs, installe Chromium avec `npx playwright install chromium` et définis `PW_CHROMIUM` avec le chemin de l'exécutable.
 
@@ -66,5 +76,5 @@ Le moteur (`src/engine`) n'importe rien d'autre que lui-même, et un test le vé
 
 ## Feuille de route
 
-- **PWA** : manifeste, mode hors ligne, icône sur l'écran d'accueil, hébergement sur GitHub Pages.
+- ~~**PWA**~~ : faite (manifeste, mode hors ligne, icône, GitHub Pages).
 - **Application Android** avec Capacitor, à partir du même code.
