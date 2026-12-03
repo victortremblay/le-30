@@ -1,0 +1,23 @@
+{
+  "name": "le30-v2",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "directories": {
+    "doc": "docs"
+  },
+  "scripts": {
+    "test": "node --test 'tests/*.test.js'",
+    "build": "node build.mjs",
+    "e2e": "node --test 'tests/e2e/*.test.mjs'"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "playwright": "^1.65.2"
+  },
+  "type": "module",
+  "private": true
+}
