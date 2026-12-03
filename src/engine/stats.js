@@ -9,7 +9,7 @@ export function nameOf(db, profileId) {
 
 export function playerStats(db, profileId) {
   const s = {
-    gamesPlayed: 0, wins: 0, winRate: 0, turns: 0, avgTotal: 0, bestTotal: null, totals: {},
+    gamesPlayed: 0, gamesFinished: 0, wins: 0, winRate: 0, turns: 0, avgTotal: 0, bestTotal: null, totals: {},
     exact30: 0, over30: 0, damageDealt: 0, biggestHit: 0, eliminationsCaused: 0, damageTaken: 0,
     punishAttempts: 0, punishSuccesses: 0, diceTurns: 0, faceCounts: [0, 0, 0, 0, 0, 0, 0], lastExact30At: null,
   };
@@ -49,6 +49,7 @@ export function playerStats(db, profileId) {
       }
     }
   }
+  s.gamesFinished = finished;
   s.winRate = finished ? s.wins / finished : 0;
   s.avgTotal = s.turns ? sum / s.turns : 0;
   return s;

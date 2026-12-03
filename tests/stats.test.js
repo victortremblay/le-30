@@ -70,6 +70,7 @@ test('playerStats: counts the game in progress', () => {
   const s = playerStats(db, 'p1');
   assert.equal(s.gamesPlayed, 2);
   assert.equal(s.winRate, 1);
+  assert.equal(s.gamesFinished, 1);
   assert.equal(s.exact30, 1);
 });
 
