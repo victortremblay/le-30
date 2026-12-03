@@ -31,7 +31,7 @@ export default [
     text: (c) => `Encore ${c.remaining} dés. On a le temps d'aller se chercher une liqueur.` },
 
   // --- Ça s'annonce mal
-  { id: 'b.ayoye', moment: 'badShape', when: (c) => hasP(c) && c.pReach > 0 && c.pReach < 0.25,
+  { id: 'b.ayoye', moment: 'badShape', when: (c) => hasP(c) && c.pReach >= 0.005 && c.pReach < 0.25,
     text: (c, h) => `Ayoye. ${h.pct(c.pReach)} de chances d'atteindre 30… ça s'annonce mal pour ${c.thrower.name}.` },
   { id: 'b.impossible', moment: 'badShape', when: (c) => hasP(c) && c.pReach === 0,
     text: (c) => `30, c'est mathématiquement impossible. ${c.thrower.name}, limite les dégâts !` },
@@ -97,6 +97,6 @@ export default [
     text: (c) => `Repose en paix, ${c.victim.name}. Tes points ne seront pas oubliés.` },
   { id: 'el.couch', moment: 'elimination', when: (c) => !!c.victim,
     text: (c) => `${c.victim.name} rejoint le divan des sortis. Y'a de la place, inquiète-toi pas.` },
-  { id: 'el.killer', moment: 'elimination', when: (c) => !!c.victim && !selfOut(c) && c.thrower.stats.eliminationsCaused >= 2,
-    text: (c) => `${c.thrower.name} a maintenant sorti ${c.thrower.stats.eliminationsCaused + 1} joueurs en carrière. On garde nos distances.` },
+  { id: 'el.killer', moment: 'elimination', when: (c) => !!c.victim && !selfOut(c) && c.thrower.stats.eliminationsCaused >= 3,
+    text: (c) => `${c.thrower.name} a maintenant sorti ${c.thrower.stats.eliminationsCaused} joueurs en carrière. On garde nos distances.` },
 ];

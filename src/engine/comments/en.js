@@ -31,7 +31,7 @@ export default [
     text: (c) => `Still ${c.remaining} dice to go. Plenty of time for a snack.` },
 
   // --- Looking bad
-  { id: 'b.ouch', moment: 'badShape', when: (c) => hasP(c) && c.pReach > 0 && c.pReach < 0.25,
+  { id: 'b.ouch', moment: 'badShape', when: (c) => hasP(c) && c.pReach >= 0.005 && c.pReach < 0.25,
     text: (c, h) => `Ouch. ${h.pct(c.pReach)} chance of reaching 30… this is not going well for ${c.thrower.name}.` },
   { id: 'b.impossible', moment: 'badShape', when: (c) => hasP(c) && c.pReach === 0,
     text: (c) => `Reaching 30 is now mathematically impossible. ${c.thrower.name}, damage control!` },
@@ -97,6 +97,6 @@ export default [
     text: (c) => `Rest in peace, ${c.victim.name}. Your points will not be forgotten.` },
   { id: 'el.couch', moment: 'elimination', when: (c) => !!c.victim,
     text: (c) => `${c.victim.name} joins the couch of the eliminated. There's room, don't worry.` },
-  { id: 'el.killer', moment: 'elimination', when: (c) => !!c.victim && !selfOut(c) && c.thrower.stats.eliminationsCaused >= 2,
-    text: (c) => `${c.thrower.name} has now knocked out ${c.thrower.stats.eliminationsCaused + 1} players. Keep your distance.` },
+  { id: 'el.killer', moment: 'elimination', when: (c) => !!c.victim && !selfOut(c) && c.thrower.stats.eliminationsCaused >= 3,
+    text: (c) => `${c.thrower.name} has now knocked out ${c.thrower.stats.eliminationsCaused} players. Keep your distance.` },
 ];

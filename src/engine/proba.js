@@ -64,8 +64,10 @@ export const pReach30 = (remaining, total) => reach(remaining, total);
 export const pExact30Best = (remaining, total) => exact(remaining, total);
 export const pAtLeastOneFace = (n) => 1 - (5 / 6) ** n;
 
+/** 'sure' | 'impossible' | 'tiny' (possible but under 0.5 %) | 'pct' */
 export function chanceKind(p) {
   if (p > 0.995) return 'sure';
   if (p === 0) return 'impossible';
+  if (p < 0.005) return 'tiny'; // would round to "0 %" although it can happen
   return 'pct';
 }

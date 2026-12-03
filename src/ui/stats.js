@@ -103,9 +103,11 @@ export function render(app, root) {
     h('div', { class: 'row' }, h('b', { class: 'grow' }, fmtDate(g.startedAt)),
       h('span', { class: 'muted small' }, t(g.mode === 'dice' ? 'setup.mode.dice' : 'setup.mode.quick'))),
     h('span', null, g.playerNames.map((n) => n ?? t('player.deleted')).join(', ')),
-    h('span', { class: 'muted small' }, g.endedAt
-      ? t('stats.histWinner', { name: g.winnerName ?? t('player.deleted'), n: g.turnCount })
-      : t('stats.histOngoing', { n: g.turnCount })))));
+    h('span', { class: 'muted small' }, g.abandoned
+      ? t('stats.histAbandoned', { n: g.turnCount })
+      : g.endedAt
+        ? t('stats.histWinner', { name: g.winnerName ?? t('player.deleted'), n: g.turnCount })
+        : t('stats.histOngoing', { n: g.turnCount })))));
 
   root.append(
     picker,

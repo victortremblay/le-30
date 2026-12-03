@@ -31,7 +31,7 @@ export default [
     text: (c) => `Quedan ${c.remaining} dados. Hay tiempo para buscar algo de comer.` },
 
   // --- Se pone feo
-  { id: 'b.ouch', moment: 'badShape', when: (c) => hasP(c) && c.pReach > 0 && c.pReach < 0.25,
+  { id: 'b.ouch', moment: 'badShape', when: (c) => hasP(c) && c.pReach >= 0.005 && c.pReach < 0.25,
     text: (c, h) => `Uf. ${h.pct(c.pReach)} de probabilidad de llegar a 30… esto pinta mal para ${c.thrower.name}.` },
   { id: 'b.impossible', moment: 'badShape', when: (c) => hasP(c) && c.pReach === 0,
     text: (c) => `Llegar a 30 ya es matemáticamente imposible. ${c.thrower.name}, ¡a limitar los daños!` },
@@ -97,6 +97,6 @@ export default [
     text: (c) => `Descansa en paz, ${c.victim.name}. Tus puntos no serán olvidados.` },
   { id: 'el.couch', moment: 'elimination', when: (c) => !!c.victim,
     text: (c) => `${c.victim.name} se une al sillón de los eliminados. Hay lugar para todos.` },
-  { id: 'el.killer', moment: 'elimination', when: (c) => !!c.victim && !selfOut(c) && c.thrower.stats.eliminationsCaused >= 2,
-    text: (c) => `${c.thrower.name} ya sacó a ${c.thrower.stats.eliminationsCaused + 1} jugadores. Mejor guardar distancia.` },
+  { id: 'el.killer', moment: 'elimination', when: (c) => !!c.victim && !selfOut(c) && c.thrower.stats.eliminationsCaused >= 3,
+    text: (c) => `${c.thrower.name} ya sacó a ${c.thrower.stats.eliminationsCaused} jugadores. Mejor guardar distancia.` },
 ];

@@ -92,3 +92,23 @@ test('no template throws for a brand-new player with no victim', () => {
     }
   }
 });
+
+test('final #9: badShape never shows a rounded "0 %" for a possible outcome', () => {
+  const ctx = ctxWith({}, { pReach: 1 / 216, total: 12, remaining: 3 });
+  for (const lang of LANGS) {
+    const h = helpersFor(lang);
+    for (const c of COMMENTS[lang].filter((x) => x.moment === 'badShape' && x.when(ctx))) {
+      assert.doesNotMatch(c.text(ctx, h), /(^|\D)0[   ]?%/, `${lang}/${c.id}`);
+    }
+  }
+});
+
+test('final #7: elimination stats include the current turn, so the count is exact', () => {
+  // At the elimination moment, eliminationsCaused already counts this knockout.
+  const ctx = ctxWith({ eliminationsCaused: 3 }, { victim: { name: 'Marie', stats: zero() } });
+  const h = helpersFor('fr');
+  const killer = COMMENTS.fr.find((c) => c.id === 'el.killer');
+  assert.ok(killer.when(ctx));
+  assert.match(killer.text(ctx, h), /sorti 3 joueurs/);
+  assert.equal(killer.when(ctxWith({ eliminationsCaused: 2 }, { victim: { name: 'Marie', stats: zero() } })), false);
+});

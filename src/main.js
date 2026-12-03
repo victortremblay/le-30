@@ -9,16 +9,18 @@ import * as stats from './ui/stats.js';
 import * as settings from './ui/settings.js';
 
 const store = createStore();
+const initialDB = store.load();
 
 export const app = {
-  db: store.load(),
+  db: initialDB,
   store,
   screen: 'game',
   lang: 'fr',
-  warning: store.available ? null : 'store.unavailable',
+  warning: store.available ? store.loadError : 'store.unavailable',
   save() {
     const r = store.save(app.db);
-    app.warning = r.ok ? null : r.error;
+    // A corrupt-data notice stays for the session; save errors come and go.
+    if (app.warning !== 'store.corrupt') app.warning = r.ok ? null : r.error;
     renderBanner();
     return r.ok;
   },

@@ -2,10 +2,10 @@
 import { resolveTurn, replay, checkKeptRolls, punishStep, classifyTotal, START_POINTS } from '../engine/rules.js';
 import { pReach30, pExact30Best } from '../engine/proba.js';
 import { playerStats, nameOf } from '../engine/stats.js';
-import { pickComment } from '../engine/commentary.js';
-import { t, fmtChance, getLang } from '../i18n/index.js';
+import { pickComment, MIN_SAMPLE } from '../engine/commentary.js';
+import { t, fmtChance, getLang, fmtNumber, fmtPercent } from '../i18n/index.js';
 import { newId } from '../store.js';
-import { h, die, dot } from './dom.js';
+import { h, die, dot, confirmInline } from './dom.js';
 
 // In-turn draft: memory only, reset whenever the game or its turn count changes.
 let draft = null;
@@ -93,6 +93,17 @@ function scoreboard(app, state, g) {
         h('div', { class: 'pts', dataset: { testid: 'score-pts' } }, String(p)),
         h('div', { class: 'bar' }, h('span', { class: level, style: { width: `${pct}%` } })));
     })));
+}
+
+/** One line about the thrower's past turns (spec: remarks from history during the turn). */
+function historyLine(app, playerId) {
+  const st = playerStats(app.db, playerId);
+  if (!st.turns) return null;
+  const parts = [t('game.hist.best', { n: st.bestTotal }), t('game.hist.avg', { n: fmtNumber(st.avgTotal, 1) })];
+  if (st.exact30) parts.push(t('game.hist.exact', { n: st.exact30 }));
+  if (st.turns >= MIN_SAMPLE) parts.push(t('game.hist.over', { pct: fmtPercent(st.over30 / st.turns) }));
+  return h('p', { class: 'history muted small', dataset: { testid: 'history-line' } },
+    h('b', null, t('game.hist.label', { name: nameFor(app, playerId) })), ' ', parts.join(' · '));
 }
 
 function commentLine(d) {
@@ -206,17 +217,13 @@ function punishPhase(app, state, d, rerender) {
 }
 
 function quickPhase(app, state, d, rerender, isFallback) {
-  const total = Number.isInteger(d.quickTotal) && d.quickTotal >= 6 && d.quickTotal <= 36 ? d.quickTotal : null;
-  const over = total !== null && total > 30;
+  const validTotal = () => (Number.isInteger(d.quickTotal) && d.quickTotal >= 6 && d.quickTotal <= 36 ? d.quickTotal : null);
+  // Inputs are never re-created while typing (that would move the cursor); only the
+  // f field's visibility, its label and the preview are updated in place.
   const field = (id, value, min, max, onset, label) => {
     const input = h('input', { type: 'number', inputmode: 'numeric', id, min: String(min), max: max ? String(max) : null,
       value: String(value), dataset: { testid: id }, 'aria-label': label });
-    input.addEventListener('input', () => {
-      const wasOver = d.quickTotal > 30;
-      onset(parseInt(input.value, 10));
-      // Showing or hiding the f field needs a full render; keep focus on this input.
-      if ((d.quickTotal > 30) !== wasOver) { rerender(); document.getElementById(id)?.focus(); } else refreshPreview();
-    });
+    input.addEventListener('input', () => { onset(parseInt(input.value, 10)); refresh(); });
     return input;
   };
   const setTotal = (v) => { d.quickTotal = v; };
@@ -225,15 +232,22 @@ function quickPhase(app, state, d, rerender, isFallback) {
     h('button', { type: 'button', 'aria-label': t('game.less'), onclick: () => { set(Math.max(min, (get() ?? min) - 1)); rerender(); } }, '−'),
     field(testid, get(), min, max, set, label),
     h('button', { type: 'button', 'aria-label': t('game.more'), onclick: () => { set(Math.min(max ?? 99, (get() ?? min) + 1)); rerender(); } }, '+'));
+  const fLabel = h('label', { for: 'quick-f' });
+  const fBox = h('div', { class: 'field' }, fLabel, stepper('quick-f', () => d.quickF, setF, 0, null, t('game.quickF', { f: '' })));
   const previewBox = h('div');
-  const refreshPreview = () => previewBox.replaceChildren(previewView(app, state, d));
-  refreshPreview();
+  function refresh() {
+    const total = validTotal();
+    const over = total !== null && total > 30;
+    fBox.hidden = !over;
+    if (over) fLabel.textContent = t('game.quickF', { f: total - 30 });
+    previewBox.replaceChildren(previewView(app, state, d));
+  }
+  refresh();
   return [
     isFallback ? h('p', { class: 'note' }, t('game.quickNote')) : null,
     h('div', { class: 'field' }, h('label', { for: 'quick-total' }, t('game.quickTotal')),
       stepper('quick-total', () => d.quickTotal, setTotal, 6, 36, t('game.quickTotal'))),
-    over ? h('div', { class: 'field' }, h('label', { for: 'quick-f' }, t('game.quickF', { f: total - 30 })),
-      stepper('quick-f', () => d.quickF, setF, 0, null, t('game.quickF', { f: total - 30 }))) : null,
+    fBox,
     previewBox,
   ];
 }
@@ -300,13 +314,14 @@ function turnPanel(app, state, g, rerender) {
         h('div', { class: 'who', dataset: { testid: 'current-player' } }, dot(profile(app, curId)?.color), nameFor(app, curId))),
       switcher),
     commentLine(d),
+    historyLine(app, curId),
     body);
 }
 
 function winnerPanel(app, state, g) {
   const w = state.winnerId;
+  const ids = g.playerIds.filter((id) => app.db.profiles.some((p) => p.id === id && !p.archived));
   const rematch = () => {
-    const ids = g.playerIds.filter((id) => app.db.profiles.some((p) => p.id === id && !p.archived));
     const mode = g.mode;
     archiveCurrent(app);
     app.db.current = { id: newId(), startedAt: new Date().toISOString(), endedAt: null, mode, playerIds: ids, winnerId: null, turns: [] };
@@ -320,8 +335,21 @@ function winnerPanel(app, state, g) {
     h('div', { class: 'crown' }, nameFor(app, w)),
     h('p', { class: 'muted' }, t('game.winnerLine', { n: state.points[w], turns: g.turns.length })),
     h('div', { class: 'row' },
-      h('button', { type: 'button', class: 'btn-primary grow', dataset: { testid: 'rematch' }, onclick: rematch, disabled: g.playerIds.length < 2 }, t('game.rematch')),
+      h('button', { type: 'button', class: 'btn-primary grow', dataset: { testid: 'rematch' }, onclick: rematch, disabled: ids.length < 2 }, t('game.rematch')),
       h('button', { type: 'button', class: 'grow', dataset: { testid: 'new-game' }, onclick: () => { archiveCurrent(app); draft = null; app.save(); app.go('game'); } }, t('game.newGame'))));
+}
+
+function abandonGame(app, g) {
+  if (g.turns.length) {
+    g.endedAt = new Date().toISOString();
+    g.winnerId = null;
+    g.abandoned = true;
+    app.db.games.push(g);
+  }
+  app.db.current = null;
+  draft = null;
+  app.save();
+  app.go('game');
 }
 
 function journal(app, g, rerender) {
@@ -342,10 +370,21 @@ function journal(app, g, rerender) {
     if (ev.hits.some((x) => x.killed) || ev.selfKilled) line += ` · ${t('game.log.out')}`;
     return h('li', null, h('span', { class: 't' }, `#${n}`), h('span', null, line, ev.mode === 'quick' && g.mode === 'dice' ? h('span', { class: 'muted small' }, ` (${t('setup.mode.quick').toLocaleLowerCase()})`) : null));
   });
-  return h('section', { class: 'panel' },
+  const panel = h('section', { class: 'panel' },
     h('div', { class: 'row' }, h('h2', { class: 'grow' }, t('game.journal')),
       h('button', { type: 'button', class: 'btn-ghost btn-small', dataset: { testid: 'undo-turn' }, disabled: !g.turns.length, onclick: undo }, t('game.undoTurn'))),
     items.length ? h('ol', { class: 'log' }, items) : h('p', { class: 'muted small' }, t('game.noTurns')));
+  if (!g.winnerId) {
+    const btn = h('button', { type: 'button', class: 'btn-ghost btn-small', dataset: { testid: 'abandon' },
+      onclick: async () => {
+        btn.disabled = true;
+        const ok = await confirmInline(panel, g.turns.length ? t('game.abandonConfirm') : t('game.abandonEmpty'), t('game.abandon'));
+        btn.disabled = false;
+        if (ok) abandonGame(app, g);
+      } }, t('game.abandon'));
+    panel.append(btn);
+  }
+  return panel;
 }
 
 export function render(app, root) {

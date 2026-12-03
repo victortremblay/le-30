@@ -41,6 +41,7 @@ export function fmtChance(p) {
   const kind = chanceKind(p);
   if (kind === 'sure') return t('chance.sure');
   if (kind === 'impossible') return t('chance.impossible');
+  if (kind === 'tiny') return t('chance.tiny', { pct: fmtPercent(0.01) });
   return fmtPercent(p);
 }
 

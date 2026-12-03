@@ -70,3 +70,11 @@ test('parity: en and es have exactly the keys and placeholders of fr', () => {
     }
   }
 });
+
+test('final #9: fmtChance shows "< 1 %" for tiny chances', () => {
+  setLang('fr');
+  assert.match(fmtChance(1 / 216), /^< 1[  ]%$/);
+  setLang('en');
+  assert.equal(fmtChance(1 / 216), '< 1%');
+  setLang('fr');
+});

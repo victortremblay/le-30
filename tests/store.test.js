@@ -105,3 +105,49 @@ test('newId gives distinct strings', () => {
   const ids = new Set(Array.from({ length: 100 }, newId));
   assert.equal(ids.size, 100);
 });
+
+test('final #3: unreadable stored data is backed up and reported, not silently dropped', () => {
+  const s = memoryStorage();
+  const broken = JSON.stringify({ ...fixtureDB(), games: [{ id: 'g1', playerIds: ['a'], turns: 'nope' }] });
+  s.setItem(STORAGE_KEY, broken);
+  const store = createStore(s);
+  assert.deepEqual(store.load(), emptyDB());
+  assert.equal(store.loadError, 'store.corrupt');
+  const backupKeys = [...s.m.keys()].filter((k) => k.startsWith(`${STORAGE_KEY}.corrupt-`));
+  assert.equal(backupKeys.length, 1);
+  assert.equal(s.getItem(backupKeys[0]), broken);
+});
+
+test('final #3: a clean load reports no error', () => {
+  const s = memoryStorage();
+  const store = createStore(s);
+  store.save(fixtureDB());
+  const again = createStore(s);
+  again.load();
+  assert.equal(again.loadError, null);
+});
+
+test('final #4: import rejects structurally plausible but malformed backups', () => {
+  const variants = [
+    (db) => { db.games[0].turns = [{}]; },
+    (db) => { db.games[0].turns[0].hits = [{ playerId: 'p2', dmg: 'x' }]; },
+    (db) => { db.current = { id: 'c', playerIds: ['p1'], turns: [{ playerId: 'p1' }] }; },
+    (db) => { delete db.games[0].startedAt; },
+    (db) => { db.games[0].startedAt = 'not a date'; },
+    (db) => { db.schemaVersion = 0; },
+    (db) => { db.games[0].playerIds = [1, 2]; },
+    (db) => { db.profiles[0].id = 5; },
+  ];
+  for (const mutate of variants) {
+    const db = fixtureDB();
+    mutate(db);
+    assert.deepEqual(parseImport(JSON.stringify(db)), { ok: false, error: 'import.notLe30' }, mutate.toString());
+  }
+});
+
+test('final #4: an abandoned game round-trips through import', () => {
+  const db = fixtureDB();
+  db.games[1].winnerId = null;
+  db.games[1].abandoned = true;
+  assert.equal(parseImport(exportJSON(db)).ok, true);
+});

@@ -94,3 +94,16 @@ test('nameOf: archived name, missing -> null', () => {
   assert.equal(nameOf(db, 'p2'), 'Marie');
   assert.equal(nameOf(db, 'ghost'), null);
 });
+
+test('final #1: abandoned games count as played, not finished, and never as a win or loss', () => {
+  const db = fixtureDB();
+  db.games[1].winnerId = null;
+  db.games[1].abandoned = true;
+  const s = playerStats(db, 'p3');
+  assert.equal(s.gamesPlayed, 2);
+  assert.equal(s.gamesFinished, 1, 'only g1 (lost) is finished');
+  assert.equal(s.wins, 0);
+  assert.equal(s.winRate, 0);
+  assert.equal(s.exact30, 1, 'turns still count');
+  assert.equal(gameSummaries(db)[0].abandoned, true);
+});

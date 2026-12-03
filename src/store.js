@@ -11,23 +11,28 @@ function defaultStorage() {
 
 export function createStore(storage = defaultStorage()) {
   let available = false;
+  let loadError = null;
   try {
     if (storage) { storage.getItem(STORAGE_KEY); available = true; }
   } catch { available = false; }
 
   return {
     get available() { return available; },
+    get loadError() { return loadError; },
     load() {
+      loadError = null;
       if (!available) return emptyDB();
+      let raw = null;
       try {
-        const raw = storage.getItem(STORAGE_KEY);
+        raw = storage.getItem(STORAGE_KEY);
         if (!raw) return emptyDB();
         const db = JSON.parse(raw);
-        if (!isDB(db)) return emptyDB();
-        return normalize(db);
-      } catch {
-        return emptyDB();
-      }
+        if (isDB(db) && db.schemaVersion === SCHEMA_VERSION) return normalize(db);
+      } catch { /* falls through to the backup below */ }
+      // Unreadable data: keep a copy before anything can overwrite it, and tell the UI.
+      loadError = 'store.corrupt';
+      try { storage.setItem(`${STORAGE_KEY}.corrupt-${Date.now()}`, raw ?? ''); } catch { /* nothing more we can do */ }
+      return emptyDB();
     },
     save(db) {
       if (!available) return { ok: false, error: 'store.unavailable' };
@@ -45,11 +50,25 @@ export function createStore(storage = defaultStorage()) {
 const normalize = (db) => ({ ...db, current: db.current ?? null, settings: { lang: null, ...(db.settings ?? {}) } });
 
 const isObj = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
-const isGame = (g) => isObj(g) && typeof g.id === 'string' && Array.isArray(g.playerIds) && Array.isArray(g.turns);
-const isProfile = (p) => isObj(p) && typeof p.id === 'string' && typeof p.name === 'string';
+const isStr = (x) => typeof x === 'string' && x.length > 0;
+const isInt = (x) => Number.isInteger(x);
+const isDate = (x) => isStr(x) && !Number.isNaN(Date.parse(x));
+const OUTCOMES = ['under', 'exact', 'over'];
+const isHit = (h) => isObj(h) && isStr(h.playerId) && isInt(h.dmg) && h.dmg >= 0 && typeof h.killed === 'boolean';
+const isTurn = (e) => isObj(e) && isStr(e.playerId) && (e.mode === 'dice' || e.mode === 'quick')
+  && isInt(e.total) && e.total >= 6 && e.total <= 36 && OUTCOMES.includes(e.outcome)
+  && isInt(e.selfDelta) && isInt(e.fCount) && isInt(e.damage)
+  && Array.isArray(e.hits) && e.hits.every(isHit)
+  && (e.rolls == null || (Array.isArray(e.rolls) && e.rolls.every((r) => Array.isArray(r) && r.every((f) => isInt(f) && f >= 1 && f <= 6))));
+const isGame = (g) => isObj(g) && isStr(g.id) && isDate(g.startedAt) && (g.endedAt == null || isDate(g.endedAt))
+  && (g.mode === 'dice' || g.mode === 'quick')
+  && Array.isArray(g.playerIds) && g.playerIds.every(isStr)
+  && Array.isArray(g.turns) && g.turns.every(isTurn);
+const isProfile = (p) => isObj(p) && isStr(p.id) && isStr(p.name);
 
+/** Shape check shared by load and import: anything that passes can be rendered without crashing. */
 function isDB(db) {
-  return isObj(db) && typeof db.schemaVersion === 'number'
+  return isObj(db) && isInt(db.schemaVersion)
     && Array.isArray(db.profiles) && db.profiles.every(isProfile)
     && Array.isArray(db.games) && db.games.every(isGame)
     && (db.current == null || isGame(db.current));
@@ -66,7 +85,7 @@ export function parseImport(text) {
   if (isObj(data) && typeof data.schemaVersion === 'number' && data.schemaVersion > SCHEMA_VERSION) {
     return { ok: false, error: 'import.version' };
   }
-  if (!isDB(data)) return { ok: false, error: 'import.notLe30' };
+  if (!isDB(data) || data.schemaVersion !== SCHEMA_VERSION) return { ok: false, error: 'import.notLe30' };
   const db = normalize(data);
   return { ok: true, db, summary: { profiles: db.profiles.length, games: db.games.length } };
 }

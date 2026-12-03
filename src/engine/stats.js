@@ -18,7 +18,7 @@ export function playerStats(db, profileId) {
   for (const g of allGames(db)) {
     if (!g.playerIds.includes(profileId)) continue;
     s.gamesPlayed += 1;
-    if (g.endedAt) {
+    if (g.endedAt && !g.abandoned) {
       finished += 1;
       if (g.winnerId === profileId) s.wins += 1;
     }
@@ -61,6 +61,7 @@ export function gameSummaries(db) {
       id: g.id, startedAt: g.startedAt, endedAt: g.endedAt, mode: g.mode,
       playerNames: g.playerIds.map((id) => nameOf(db, id)),
       winnerName: g.winnerId ? nameOf(db, g.winnerId) : null,
+      abandoned: !!g.abandoned,
       turnCount: g.turns.length,
     }))
     .sort((a, b) => (a.startedAt < b.startedAt ? 1 : -1));

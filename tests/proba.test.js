@@ -70,3 +70,8 @@ test('pReach30 from the start is strictly between 0 and 1', () => {
   console.log(`pReach30(6,0) = ${p}  pExact30Best(6,0) = ${pExact30Best(6, 0)}`);
   assert.ok(p > 0 && p < 1);
 });
+
+test('final #9: tiny but possible chances are not shown as 0', () => {
+  assert.equal(chanceKind(1 / 216), 'tiny');
+  assert.equal(chanceKind(0.005), 'pct');
+});
