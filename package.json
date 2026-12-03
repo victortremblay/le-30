@@ -1,11 +1,7 @@
 {
-  "name": "le30-v2",
+  "name": "le-30",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
-  "directories": {
-    "doc": "docs"
-  },
+  "description": "Feuille de pointage pour le jeu de dés « le 30 » : profils, saisie dé par dé, probabilités en direct, commentaires et statistiques.",
   "scripts": {
     "test": "node --test 'tests/*.test.js'",
     "build": "node build.mjs",
