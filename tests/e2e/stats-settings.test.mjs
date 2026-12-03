@@ -45,6 +45,7 @@ test('stats, export/import, language', async () => {
     await page.click(tid('import-analyze'));
     assert.ok(await page.isVisible(tid('import-merge')));
     await page.click(tid('import-merge'));
+    await page.click(tid('confirm-yes'));
     assert.equal(await page.textContent(tid('data-summary')), summaryBefore);
 
     // Bad JSON: clear error, nothing changes.

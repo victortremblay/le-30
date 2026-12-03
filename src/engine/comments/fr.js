@@ -58,7 +58,7 @@ export default [
   { id: 'p.theory', moment: 'punishStart', when: (c) => enoughPunish(c.thrower.stats),
     text: (c, h) => `En théorie, on sort au moins un ${c.face} avec 6 dés ${h.pct(theoryHit())} du temps. Pour ${c.thrower.name}, c'est ${h.pct(punishRate(c.thrower.stats))}.` },
   { id: 'p.victim', moment: 'punishStart', when: (c) => c.victim && c.victim.stats.damageTaken > 0,
-    text: (c) => `${c.victim.name} a déjà encaissé ${c.victim.stats.damageTaken} points de punition. L'habitude, ça se prend.` },
+    text: (c, h) => `${c.victim.name} a déjà encaissé ${c.victim.stats.damageTaken} ${h.plural(c.victim.stats.damageTaken, 'point', 'points')} de punition. L'habitude, ça se prend.` },
   { id: 'p.aim', moment: 'punishStart', when: (c) => !!c.victim,
     text: (c) => `${c.thrower.name} vise des ${c.face}. ${c.victim.name}, croise les doigts !` },
   { id: 'p.hunt', moment: 'punishStart', when: () => true,
@@ -84,7 +84,7 @@ export default [
   { id: 'pe.record', moment: 'punishEnd', when: (c) => c.thrower.stats.biggestHit > 0 && c.damage > c.thrower.stats.biggestHit,
     text: (c) => `Nouveau record pour ${c.thrower.name} : ${c.damage} points ! L'ancien était ${c.thrower.stats.biggestHit}.` },
   { id: 'pe.express', moment: 'punishEnd', when: (c) => c.damage > 0,
-    text: (c) => `${c.damage} points envoyés. Livraison express !` },
+    text: (c, h) => `${c.damage} ${h.plural(c.damage, 'point envoyé', 'points envoyés')}. Livraison express !` },
   { id: 'pe.small', moment: 'punishEnd', when: (c) => c.damage > 0 && c.damage < 6,
     text: (c) => `${c.damage} ${c.damage === 1 ? 'petit point' : 'petits points'}. C'est mieux que rien, j'imagine.` },
 

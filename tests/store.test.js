@@ -151,3 +151,24 @@ test('final #4: an abandoned game round-trips through import', () => {
   db.games[1].abandoned = true;
   assert.equal(parseImport(exportJSON(db)).ok, true);
 });
+
+test('minor #13: merge matches profiles by name and remaps their games', () => {
+  const base = fixtureDB();
+  const incoming = fixtureDB();
+  // Same people created on another phone: different ids, same names (any case).
+  const remap = { p1: 'x1', p2: 'x2', p3: 'x3' };
+  incoming.profiles = incoming.profiles.map((p) => ({ ...p, id: remap[p.id], name: p.name.toUpperCase() }));
+  const g = JSON.parse(JSON.stringify(incoming.games[0]));
+  g.id = 'g-other';
+  g.playerIds = g.playerIds.map((id) => remap[id]);
+  g.winnerId = remap[g.winnerId];
+  g.turns.forEach((e) => { e.playerId = remap[e.playerId]; e.hits.forEach((h) => { h.playerId = remap[h.playerId]; }); });
+  incoming.games = [g];
+  const m = mergeDB(base, incoming);
+  assert.equal(m.profiles.length, 3, 'no duplicate players');
+  const merged = m.games.find((x) => x.id === 'g-other');
+  assert.deepEqual(merged.playerIds, ['p1', 'p2', 'p3']);
+  assert.equal(merged.winnerId, 'p1');
+  assert.equal(merged.turns[0].playerId, 'p1');
+  assert.equal(merged.turns[0].hits[0].playerId, 'p2');
+});

@@ -3,7 +3,7 @@ import { resolveTurn, replay, checkKeptRolls, punishStep, classifyTotal, START_P
 import { pReach30, pExact30Best } from '../engine/proba.js';
 import { playerStats, nameOf } from '../engine/stats.js';
 import { pickComment, MIN_SAMPLE } from '../engine/commentary.js';
-import { t, fmtChance, getLang, fmtNumber, fmtPercent } from '../i18n/index.js';
+import { t, tn, fmtChance, getLang, fmtNumber, fmtPercent } from '../i18n/index.js';
 import { newId } from '../store.js';
 import { h, die, dot, confirmInline } from './dom.js';
 
@@ -40,8 +40,9 @@ function comment(app, moment, state, extra = {}) {
     face: null, inHand: null, total: 0, remaining: 6, pReach: null, damage: null, ...extra,
   };
   const c = pickComment(getLang(), moment, ctx, Math.random, lastCommentId);
-  if (c) lastCommentId = c.id;
-  return c;
+  if (!c) return null;
+  lastCommentId = c.id;
+  return { ...c, moment };
 }
 
 const keptTotal = (d) => checkKeptRolls(d.rolls);
@@ -107,7 +108,7 @@ function historyLine(app, playerId) {
 }
 
 function commentLine(d) {
-  return h('p', { class: 'comment', dataset: { testid: 'comment' }, 'aria-live': 'polite' }, d.comment?.text ?? '');
+  return h('p', { class: 'comment', dataset: { testid: 'comment', moment: d.comment?.moment ?? '' }, 'aria-live': 'polite' }, d.comment?.text ?? '');
 }
 
 function trayView(d) {
@@ -216,7 +217,7 @@ function punishPhase(app, state, d, rerender) {
   ];
 }
 
-function quickPhase(app, state, d, rerender, isFallback) {
+function quickPhase(app, state, d, rerender, isFallback, setComment) {
   const validTotal = () => (Number.isInteger(d.quickTotal) && d.quickTotal >= 6 && d.quickTotal <= 36 ? d.quickTotal : null);
   // Inputs are never re-created while typing (that would move the cursor); only the
   // f field's visibility, its label and the preview are updated in place.
@@ -228,10 +229,12 @@ function quickPhase(app, state, d, rerender, isFallback) {
   };
   const setTotal = (v) => { d.quickTotal = v; };
   const setF = (v) => { d.quickF = v; };
+  // An empty or invalid field counts as the minimum, so ± always does something.
+  const cur = (get, min) => (Number.isInteger(get()) ? get() : min);
   const stepper = (testid, get, set, min, max, label) => h('div', { class: 'stepper' },
-    h('button', { type: 'button', 'aria-label': t('game.less'), onclick: () => { set(Math.max(min, (get() ?? min) - 1)); rerender(); } }, '−'),
-    field(testid, get(), min, max, set, label),
-    h('button', { type: 'button', 'aria-label': t('game.more'), onclick: () => { set(Math.min(max ?? 99, (get() ?? min) + 1)); rerender(); } }, '+'));
+    h('button', { type: 'button', 'aria-label': t('game.less'), onclick: () => { set(Math.max(min, cur(get, min) - 1)); rerender(); } }, '−'),
+    field(testid, Number.isInteger(get()) ? get() : '', min, max, set, label),
+    h('button', { type: 'button', 'aria-label': t('game.more'), onclick: () => { set(Math.min(max ?? 99, cur(get, min) + 1)); rerender(); } }, '+'));
   const fLabel = h('label', { for: 'quick-f' });
   const fBox = h('div', { class: 'field' }, fLabel, stepper('quick-f', () => d.quickF, setF, 0, null, t('game.quickF', { f: '' })));
   const previewBox = h('div');
@@ -240,6 +243,11 @@ function quickPhase(app, state, d, rerender, isFallback) {
     const over = total !== null && total > 30;
     fBox.hidden = !over;
     if (over) fLabel.textContent = t('game.quickF', { f: total - 30 });
+    if (over && d.quickOverFace !== total - 30) {
+      d.quickOverFace = total - 30;
+      setComment(comment(app, 'punishStart', state, { total, remaining: 0, face: total - 30, inHand: 6 }));
+    }
+    if (!over) d.quickOverFace = null;
     previewBox.replaceChildren(previewView(app, state, d));
   }
   refresh();
@@ -259,12 +267,16 @@ function previewView(app, state, d) {
   if (!ev) return h('p', { class: 'muted' }, t('game.quickInvalid'));
   const me = nameFor(app, ev.playerId);
   let text;
-  if (ev.outcome === 'under') text = t('game.prev.under', { name: me, n: -ev.selfDelta, total: ev.total });
+  if (ev.outcome === 'under') {
+    const lost = Math.min(-ev.selfDelta, state.points[ev.playerId]); // never below 0
+    text = tn('game.prev.under', lost, { name: me, total: ev.total });
+    if (ev.selfKilled) text += ` ${t('game.prev.selfOut', { name: me })}`;
+  }
   else if (ev.outcome === 'exact') text = t('game.prev.exact', { name: me });
   else {
     text = t('game.prev.over', { name: me, total: ev.total, f: ev.gainF });
     text += ' ' + (ev.damage
-      ? t('game.prev.damage', { n: ev.fCount, f: ev.gainF, dmg: ev.damage, hits: ev.hits.map((x) => `${nameFor(app, x.playerId)} −${x.dmg}${x.killed ? ` (${t('game.out').toLocaleLowerCase()})` : ''}`).join(', ') })
+      ? t('game.prev.damage', { n: ev.fCount, f: ev.gainF, pts: tn('unit.points', ev.damage), hits: ev.hits.map((x) => `${nameFor(app, x.playerId)} −${x.dmg}${x.killed ? ` (${t('game.out').toLocaleLowerCase()})` : ''}`).join(', ') })
       : t('game.prev.noDamage', { f: ev.gainF }));
   }
   return h('div', { class: 'preview' },
@@ -283,6 +295,10 @@ function validate(app, state, d) {
   const killed = ev.hits.find((x) => x.killed)?.playerId ?? (ev.selfKilled ? ev.playerId : null);
   let c = null;
   if (killed) c = comment(app, 'elimination', after, { throwerId: ev.playerId, victimId: killed, total: ev.total, damage: ev.damage });
+  // Quick entry has no punishment screen: close the punishment here.
+  if (!c && ev.mode === 'quick' && ev.outcome === 'over') {
+    c = comment(app, 'punishEnd', state, { throwerId: ev.playerId, total: ev.total, face: ev.gainF, damage: ev.damage });
+  }
   if (!c && !after.winnerId) c = comment(app, 'turnStart', after);
   draft = freshDraft(g, c);
   app.render();
@@ -291,8 +307,15 @@ function validate(app, state, d) {
 function turnPanel(app, state, g, rerender) {
   const d = draft;
   const curId = state.playerIds[state.currentIdx];
+  const cl = commentLine(d);
+  const setComment = (c) => {
+    if (!c) return;
+    d.comment = c;
+    cl.textContent = c.text;
+    cl.dataset.moment = c.moment;
+  };
   let body;
-  if (d.mode === 'quick') body = quickPhase(app, state, d, rerender, g.mode === 'dice');
+  if (d.mode === 'quick') body = quickPhase(app, state, d, rerender, g.mode === 'dice', setComment);
   else if (d.phase === 'keep') body = keepPhase(app, state, d, rerender);
   else if (d.phase === 'punish') body = punishPhase(app, state, d, rerender);
   else {
@@ -313,7 +336,7 @@ function turnPanel(app, state, g, rerender) {
       h('div', { class: 'grow' }, h('h2', null, t('game.turnOf', { n: state.turnNumber })),
         h('div', { class: 'who', dataset: { testid: 'current-player' } }, dot(profile(app, curId)?.color), nameFor(app, curId))),
       switcher),
-    commentLine(d),
+    cl,
     historyLine(app, curId),
     body);
 }
@@ -333,7 +356,7 @@ function winnerPanel(app, state, g) {
     die(6, 'red'),
     h('h2', null, t('game.winner')),
     h('div', { class: 'crown' }, nameFor(app, w)),
-    h('p', { class: 'muted' }, t('game.winnerLine', { n: state.points[w], turns: g.turns.length })),
+    h('p', { class: 'muted' }, t('game.winnerLine', { pts: tn('unit.points', state.points[w]), turns: tn('unit.turns', g.turns.length) })),
     h('div', { class: 'row' },
       h('button', { type: 'button', class: 'btn-primary grow', dataset: { testid: 'rematch' }, onclick: rematch, disabled: ids.length < 2 }, t('game.rematch')),
       h('button', { type: 'button', class: 'grow', dataset: { testid: 'new-game' }, onclick: () => { archiveCurrent(app); draft = null; app.save(); app.go('game'); } }, t('game.newGame'))));
@@ -352,27 +375,44 @@ function abandonGame(app, g) {
   app.go('game');
 }
 
+/** Points each under-30 turn really cost (losses stop at 0), indexed like g.turns. */
+function realLosses(g) {
+  const out = [];
+  for (let i = 0; i < g.turns.length; i++) {
+    const ev = g.turns[i];
+    const before = replay(g.playerIds, g.turns.slice(0, i)).points[ev.playerId];
+    out.push(Math.min(Math.max(0, -ev.selfDelta), before));
+  }
+  return out;
+}
+
 function journal(app, g, rerender) {
-  const undo = () => {
-    g.turns.pop();
-    g.endedAt = null;
-    g.winnerId = null;
-    app.save();
-    draft = null;
-    rerender();
-  };
+  let panel;
+  const undoBtn = h('button', { type: 'button', class: 'btn-ghost btn-small', dataset: { testid: 'undo-turn' }, disabled: !g.turns.length,
+    onclick: async () => {
+      undoBtn.disabled = true;
+      const ok = await confirmInline(panel, t('game.undoConfirm'), t('game.undoTurn'));
+      undoBtn.disabled = false;
+      if (!ok) return;
+      g.turns.pop();
+      g.endedAt = null;
+      g.winnerId = null;
+      app.save();
+      draft = null;
+      rerender();
+    } }, t('game.undoTurn'));
+  const losses = realLosses(g);
   const items = [...g.turns].map((ev, i) => ({ ev, n: i + 1 })).reverse().map(({ ev, n }) => {
     const me = nameFor(app, ev.playerId);
     let line;
-    if (ev.outcome === 'under') line = t('game.log.under', { name: me, total: ev.total, n: -ev.selfDelta });
+    if (ev.outcome === 'under') line = t('game.log.under', { name: me, total: ev.total, n: losses[n - 1] });
     else if (ev.outcome === 'exact') line = t('game.log.exact', { name: me });
     else line = t('game.log.over', { name: me, total: ev.total, f: ev.gainF }) + (ev.hits.length ? ` · ${ev.hits.map((x) => `${nameFor(app, x.playerId)} −${x.dmg}`).join(', ')}` : '');
     if (ev.hits.some((x) => x.killed) || ev.selfKilled) line += ` · ${t('game.log.out')}`;
     return h('li', null, h('span', { class: 't' }, `#${n}`), h('span', null, line, ev.mode === 'quick' && g.mode === 'dice' ? h('span', { class: 'muted small' }, ` (${t('setup.mode.quick').toLocaleLowerCase()})`) : null));
   });
-  const panel = h('section', { class: 'panel' },
-    h('div', { class: 'row' }, h('h2', { class: 'grow' }, t('game.journal')),
-      h('button', { type: 'button', class: 'btn-ghost btn-small', dataset: { testid: 'undo-turn' }, disabled: !g.turns.length, onclick: undo }, t('game.undoTurn'))),
+  panel = h('section', { class: 'panel' },
+    h('div', { class: 'row' }, h('h2', { class: 'grow' }, t('game.journal')), undoBtn),
     items.length ? h('ol', { class: 'log' }, items) : h('p', { class: 'muted small' }, t('game.noTurns')));
   if (!g.winnerId) {
     const btn = h('button', { type: 'button', class: 'btn-ghost btn-small', dataset: { testid: 'abandon' },

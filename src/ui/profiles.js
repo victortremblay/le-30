@@ -82,7 +82,8 @@ export function render(app, root) {
   root.replaceChildren();
   const active = app.db.profiles.filter((p) => !p.archived);
   const archived = app.db.profiles.filter((p) => p.archived);
-  root.append(
+  // append() would print null as the text "null": drop the empty optional section.
+  root.append(...[
     h('h1', null, t('players.title')),
     profileForm(app, () => render(app, root)),
     h('section', { class: 'panel' }, h('h2', null, t('players.active')),
@@ -90,5 +91,5 @@ export function render(app, root) {
     archived.length ? h('section', { class: 'panel' }, h('h2', null, t('players.archived')),
       h('p', { class: 'muted small' }, t('players.archivedHelp')),
       h('div', { class: 'list' }, archived.map((p) => row(app, p, root)))) : null,
-  );
+  ].filter(Boolean));
 }

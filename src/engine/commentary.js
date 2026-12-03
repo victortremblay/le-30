@@ -1,7 +1,7 @@
 // Live comments: picks a teasing line for a moment of the turn.
 // Stats in the context describe the history BEFORE the current turn.
 // Exception: for 'elimination', stats already include the turn that caused it, and ctx.victim is the eliminated player.
-import { localeOf } from '../i18n/index.js';
+import { localeOf } from './locales.js';
 import fr from './comments/fr.js';
 import en from './comments/en.js';
 import es from './comments/es.js';

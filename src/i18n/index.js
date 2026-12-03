@@ -1,12 +1,12 @@
 // Languages: dictionaries, detection and locale-aware formatting.
 import { chanceKind } from '../engine/proba.js';
+import { localeOf } from '../engine/locales.js';
 import fr from './fr.js';
 import en from './en.js';
 import es from './es.js';
 
 export const LANGS = ['fr', 'en', 'es'];
 const DICTS = { fr, en, es };
-const LOCALES = { fr: 'fr-CA', en: 'en', es: 'es' };
 let current = 'fr';
 
 export function detectLang(navLang) {
@@ -16,13 +16,18 @@ export function detectLang(navLang) {
 
 export function setLang(lang) { current = LANGS.includes(lang) ? lang : 'fr'; }
 export function getLang() { return current; }
-export const localeOf = (lang) => LOCALES[lang] ?? LOCALES.fr;
+export { localeOf };
 export const getLocale = () => localeOf(current);
 
 export function t(key, vars) {
   const raw = DICTS[current][key] ?? fr[key] ?? key;
   if (!vars) return raw;
   return raw.replace(/\{(\w+)\}/g, (m, name) => (name in vars ? String(vars[name]) : m));
+}
+
+/** t() on `${key}.one` or `${key}.other`, with {n} filled in. */
+export function tn(key, n, vars = {}) {
+  return t(`${key}.${new Intl.PluralRules(getLocale()).select(n) === 'one' ? 'one' : 'other'}`, { n, ...vars });
 }
 
 export function plural(n, forms) {

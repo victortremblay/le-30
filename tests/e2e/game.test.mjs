@@ -68,6 +68,7 @@ test('dice-by-dice turns, punishment, quick fallback, win and undo', async () =>
     assert.match(await page.textContent(tid('winner')), /Ben/);
 
     await page.click(tid('undo-turn'));
+    await page.click(tid('confirm-yes'));
     assert.equal(await page.isVisible(tid('winner')), false);
     assert.equal(await pts(page, 'Cleo'), 24);
     assert.match(await page.textContent(tid('current-player')), /Ben/);

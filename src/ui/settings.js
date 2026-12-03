@@ -1,5 +1,5 @@
 // Réglages: language, storage use, export and import.
-import { t, fmtNumber, plural } from '../i18n/index.js';
+import { t, tn, fmtNumber } from '../i18n/index.js';
 import { exportJSON, parseImport, mergeDB, sizeBytes } from '../store.js';
 import { h, confirmInline } from './dom.js';
 
@@ -12,8 +12,8 @@ function dataSummary(db) {
   const games = db.games.length + (db.current ? 1 : 0);
   return t('settings.summary', {
     kb: fmtNumber(kb, kb < 10 ? 1 : 0),
-    players: t(plural(players, { one: 'settings.player1', other: 'settings.playerN' }), { n: players }),
-    games: t(plural(games, { one: 'settings.game1', other: 'settings.gameN' }), { n: games }),
+    players: tn('unit.players', players),
+    games: tn('unit.games', games),
   });
 }
 
@@ -47,23 +47,23 @@ export function render(app, root) {
       result.replaceChildren(h('p', { class: 'error', dataset: { testid: 'import-error' } }, t(r.error)));
       return;
     }
-    const doMerge = () => {
-      app.db = mergeDB(app.db, r.db);
-      app.save();
-      rerender();
-    };
-    const doReplace = async () => {
-      const ok = await confirmInline(result, t('settings.replaceConfirm'), t('settings.replace'));
+    // Both choices ask first; while a confirmation is open, both buttons are locked.
+    const ask = async (message, label, apply) => {
+      mergeBtn.disabled = true; replaceBtn.disabled = true;
+      const ok = await confirmInline(result, message, label);
+      mergeBtn.disabled = false; replaceBtn.disabled = false;
       if (!ok) return;
-      app.db = { ...r.db, settings: app.db.settings };
+      apply();
       app.save();
       rerender();
     };
+    const mergeBtn = h('button', { type: 'button', class: 'btn-primary grow', dataset: { testid: 'import-merge' },
+      onclick: () => ask(t('settings.mergeConfirm'), t('settings.merge'), () => { app.db = mergeDB(app.db, r.db); }) }, t('settings.merge'));
+    const replaceBtn = h('button', { type: 'button', class: 'grow', dataset: { testid: 'import-replace' },
+      onclick: () => ask(t('settings.replaceConfirm'), t('settings.replace'), () => { app.db = { ...r.db, settings: app.db.settings }; }) }, t('settings.replace'));
     result.replaceChildren(
-      h('p', null, t('settings.found', { players: r.summary.profiles, games: r.summary.games })),
-      h('div', { class: 'row' },
-        h('button', { type: 'button', class: 'btn-primary grow', dataset: { testid: 'import-merge' }, onclick: doMerge }, t('settings.merge')),
-        h('button', { type: 'button', class: 'grow', dataset: { testid: 'import-replace' }, onclick: doReplace }, t('settings.replace'))),
+      h('p', null, t('settings.found', { players: tn('unit.players', r.summary.profiles), games: tn('unit.games', r.summary.games) })),
+      h('div', { class: 'row' }, mergeBtn, replaceBtn),
       h('p', { class: 'muted small' }, t('settings.mergeHelp')));
   };
 

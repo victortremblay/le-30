@@ -90,14 +90,35 @@ export function parseImport(text) {
   return { ok: true, db, summary: { profiles: db.profiles.length, games: db.games.length } };
 }
 
-/** Union by id; base wins on clashes. The game in progress and settings stay those of base. */
+const nameKey = (n) => n.trim().toLocaleLowerCase();
+
+/** Union by id; base wins on clashes. A new profile whose name matches an existing one
+ *  (any case) is the same person: its games are remapped to the existing id.
+ *  The game in progress and settings stay those of base. */
 export function mergeDB(base, incoming) {
   const pIds = new Set(base.profiles.map((p) => p.id));
+  const byName = new Map(base.profiles.map((p) => [nameKey(p.name), p.id]));
+  const map = new Map();
+  const added = [];
+  for (const p of incoming.profiles) {
+    if (pIds.has(p.id)) continue;
+    const same = byName.get(nameKey(p.name));
+    if (same) { map.set(p.id, same); continue; }
+    added.push(p);
+    byName.set(nameKey(p.name), p.id);
+  }
+  const id = (x) => map.get(x) ?? x;
+  const remap = (g) => ({
+    ...g,
+    playerIds: g.playerIds.map(id),
+    winnerId: g.winnerId ? id(g.winnerId) : g.winnerId,
+    turns: g.turns.map((e) => ({ ...e, playerId: id(e.playerId), hits: e.hits.map((x) => ({ ...x, playerId: id(x.playerId) })) })),
+  });
   const gIds = new Set(base.games.map((g) => g.id));
   return {
     ...base,
-    profiles: [...base.profiles, ...incoming.profiles.filter((p) => !pIds.has(p.id))],
-    games: [...base.games, ...incoming.games.filter((g) => !gIds.has(g.id))],
+    profiles: [...base.profiles, ...added],
+    games: [...base.games, ...incoming.games.filter((g) => !gIds.has(g.id)).map(remap)],
   };
 }
 

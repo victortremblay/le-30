@@ -58,7 +58,7 @@ export default [
   { id: 'p.theory', moment: 'punishStart', when: (c) => enoughPunish(c.thrower.stats),
     text: (c, h) => `In theory, at least one ${c.face} shows up on 6 dice ${h.pct(theoryHit())} of the time. For ${c.thrower.name}, it's ${h.pct(punishRate(c.thrower.stats))}.` },
   { id: 'p.victim', moment: 'punishStart', when: (c) => c.victim && c.victim.stats.damageTaken > 0,
-    text: (c) => `${c.victim.name} has already taken ${c.victim.stats.damageTaken} punishment points. You get used to it.` },
+    text: (c, h) => `${c.victim.name} has already taken ${c.victim.stats.damageTaken} punishment ${h.plural(c.victim.stats.damageTaken, 'point', 'points')}. You get used to it.` },
   { id: 'p.aim', moment: 'punishStart', when: (c) => !!c.victim,
     text: (c) => `${c.thrower.name} is hunting for ${c.face}s. ${c.victim.name}, fingers crossed!` },
   { id: 'p.hunt', moment: 'punishStart', when: () => true,
@@ -84,7 +84,7 @@ export default [
   { id: 'pe.record', moment: 'punishEnd', when: (c) => c.thrower.stats.biggestHit > 0 && c.damage > c.thrower.stats.biggestHit,
     text: (c) => `New record for ${c.thrower.name}: ${c.damage} points! The old one was ${c.thrower.stats.biggestHit}.` },
   { id: 'pe.express', moment: 'punishEnd', when: (c) => c.damage > 0,
-    text: (c) => `${c.damage} points delivered. Express shipping!` },
+    text: (c, h) => `${c.damage} ${h.plural(c.damage, 'point', 'points')} delivered. Express shipping!` },
   { id: 'pe.small', moment: 'punishEnd', when: (c) => c.damage > 0 && c.damage < 6,
     text: (c) => `${c.damage} little ${c.damage === 1 ? 'point' : 'points'}. Better than nothing, I guess.` },
 

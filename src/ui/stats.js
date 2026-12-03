@@ -1,6 +1,6 @@
 // Statistiques: per-player summary, totals histogram, face distribution, game history.
 import { playerStats, gameSummaries } from '../engine/stats.js';
-import { t, fmtPercent, fmtNumber, fmtDate, plural } from '../i18n/index.js';
+import { t, tn, fmtPercent, fmtNumber, fmtDate, plural } from '../i18n/index.js';
 import { h, die, dot } from './dom.js';
 
 let picked = null; // remembered during the session
@@ -104,10 +104,10 @@ export function render(app, root) {
       h('span', { class: 'muted small' }, t(g.mode === 'dice' ? 'setup.mode.dice' : 'setup.mode.quick'))),
     h('span', null, g.playerNames.map((n) => n ?? t('player.deleted')).join(', ')),
     h('span', { class: 'muted small' }, g.abandoned
-      ? t('stats.histAbandoned', { n: g.turnCount })
+      ? t('stats.histAbandoned', { turns: tn('unit.turns', g.turnCount) })
       : g.endedAt
-        ? t('stats.histWinner', { name: g.winnerName ?? t('player.deleted'), n: g.turnCount })
-        : t('stats.histOngoing', { n: g.turnCount })))));
+        ? t('stats.histWinner', { name: g.winnerName ?? t('player.deleted'), turns: tn('unit.turns', g.turnCount) })
+        : t('stats.histOngoing', { turns: tn('unit.turns', g.turnCount) })))));
 
   root.append(
     picker,
