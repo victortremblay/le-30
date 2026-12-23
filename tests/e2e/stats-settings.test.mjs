@@ -87,3 +87,28 @@ test('Auto language with a Spanish phone shows Spanish', async () => {
     await browser.close();
   }
 });
+
+test('v2.1: fun facts section', async () => {
+  const { browser, page, errors } = await openApp();
+  try {
+    for (const n of ['Anne', 'Ben']) await addProfile(page, n);
+    await page.click(tid('setup-start'));
+    await keep(page, [6, 6, 6, 6, 6, 6]); // Anne: grand slam, all at once
+    await page.click(tid('punish-confirm')); // no 6: end of punishment
+    await page.click(tid('turn-validate'));
+    await page.click(tid('quick-switch')); await page.fill(tid('quick-total'), '30'); await page.click(tid('turn-validate'));
+
+    await page.click(tid('nav-stats'));
+    await page.locator(tid('stats-pick'), { hasText: 'Anne' }).click();
+    const facts = page.locator(tid('feats'));
+    assert.match(await facts.locator(tid('feat-grandSlam')).textContent(), /Le grand chelem.*1 fois/s);
+    assert.match(await facts.locator(tid('feat-allAtOnce')).textContent(), /Toute d’un coup.*1 fois/s);
+    assert.equal(await facts.locator(tid('feat-kamikaze')).count(), 0, 'zero facts are hidden');
+
+    await page.locator(tid('stats-pick'), { hasText: 'Ben' }).click();
+    assert.ok(await page.isVisible(tid('feats-none')));
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+});
