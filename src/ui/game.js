@@ -48,7 +48,8 @@ function comment(app, moment, state, extra = {}) {
   const c = pickComment(getLang(), moment, ctx, Math.random, lastCommentId);
   if (!c) return null;
   lastCommentId = c.id;
-  return { ...c, moment };
+  // Keep what produced it, so a language switch can pick the same moment again (spec 2.5).
+  return { ...c, moment, lang: getLang(), extra };
 }
 
 const keptTotal = (d) => checkKeptRolls(d.rolls);
@@ -125,7 +126,7 @@ function situationLine(app, playerId, remaining, total) {
 }
 
 function commentLine(d) {
-  return h('p', { class: 'comment', dataset: { testid: 'comment', moment: d.comment?.moment ?? '' }, 'aria-live': 'polite' }, d.comment?.text ?? '');
+  return h('p', { class: 'comment', dataset: { testid: 'comment', moment: d.comment?.moment ?? '', lang: d.comment?.lang ?? '' }, 'aria-live': 'polite' }, d.comment?.text ?? '');
 }
 
 function trayView(d) {
@@ -335,6 +336,7 @@ function turnPanel(app, state, g, rerender) {
     d.comment = c;
     cl.textContent = c.text;
     cl.dataset.moment = c.moment;
+    cl.dataset.lang = c.lang;
   };
   let body;
   if (d.mode === 'quick') body = quickPhase(app, state, d, rerender, g.mode === 'dice', setComment);
@@ -457,6 +459,9 @@ export function render(app, root) {
   const state = replay(g.playerIds, g.turns);
   if (!draft || draft.key !== `${g.id}:${g.turns.length}`) {
     draft = freshDraft(g, state.winnerId ? null : comment(app, 'turnStart', state));
+  }
+  if (draft.comment && draft.comment.lang !== getLang()) {
+    draft.comment = comment(app, draft.comment.moment, state, draft.comment.extra) ?? null;
   }
   const rerender = () => { root.replaceChildren(); render(app, root); };
   const buildPanel = () => {
