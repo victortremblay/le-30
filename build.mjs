@@ -52,6 +52,7 @@ const fontFaces = FONTS.map(([family, weight, src]) => `@font-face{font-family:"
 // Same page, minus the artifact's <title> and Google Fonts links (fonts are local here).
 const appBody = page
   .replace(/<title>[^<]*<\/title>\n?/, '')
+  .replace(/<meta name="claude:search"[^>]*>\n?/, '')
   .replace(/<link [^>]*fonts\.(googleapis|gstatic)\.com[^>]*>\n?/g, '');
 const pwaIndex = `<!doctype html>
 <html lang="fr"><head><meta charset="utf-8">
