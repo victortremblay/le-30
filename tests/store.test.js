@@ -4,6 +4,10 @@ import {
   STORAGE_KEY, emptyDB, createStore, sizeBytes, exportJSON, parseImport, mergeDB, newId,
 } from '../src/store.js';
 import { fixtureDB } from './fixtures.js';
+import { normalizeProfile } from '../src/people.js';
+
+// Loading fills in the name fields of older profiles (v2.1).
+const loaded = (db) => ({ ...db, profiles: db.profiles.map(normalizeProfile) });
 
 const memoryStorage = () => {
   const m = new Map();
@@ -20,7 +24,7 @@ test('round trip through storage', () => {
   const db = fixtureDB();
   assert.deepEqual(store.save(db), { ok: true });
   assert.ok(s.m.has(STORAGE_KEY));
-  assert.deepEqual(createStore(s).load(), db);
+  assert.deepEqual(createStore(s).load(), loaded(db));
 });
 
 test('load: missing or invalid data gives an empty DB', () => {
@@ -81,7 +85,7 @@ test('export then import gives the same data and a summary', () => {
   const db = fixtureDB();
   const r = parseImport(exportJSON(db));
   assert.equal(r.ok, true);
-  assert.deepEqual(r.db, db);
+  assert.deepEqual(r.db, loaded(db));
   assert.deepEqual(r.summary, { profiles: 3, games: 2 });
 });
 
@@ -182,4 +186,28 @@ test('final: import rejects punishment rolls that cannot happen', () => {
   const ok = fixtureDB();
   ok.games[0].turns[0].punishRolls = [6, 4]; // cut short by a knockout: still a valid shape
   assert.equal(parseImport(JSON.stringify(ok)).ok, true);
+});
+
+test('names: an old saved profile loads with a first name', () => {
+  const s = memoryStorage();
+  s.setItem(STORAGE_KEY, JSON.stringify(fixtureDB()));
+  const p = createStore(s).load().profiles[0];
+  assert.equal(p.firstName, 'David');
+  assert.equal(p.lastName, '');
+  assert.equal(p.nickname, '');
+  assert.equal(p.name, 'David');
+});
+
+test('names: merge combines players by first and last name, not by nickname', () => {
+  const base = fixtureDB();
+  base.profiles[0] = { ...base.profiles[0], firstName: 'David', lastName: 'Roy', nickname: 'Le Requin', name: 'Le Requin' };
+  const incoming = fixtureDB();
+  incoming.profiles = [
+    { id: 'z1', name: 'Dave', firstName: 'david', lastName: 'ROY', nickname: 'Dave', color: 'red', archived: false, createdAt: '2026-10-01T00:00:00.000Z' },
+    { id: 'z2', name: 'Doc', firstName: 'David', lastName: 'Côté', nickname: 'Doc', color: 'red', archived: false, createdAt: '2026-10-01T00:00:00.000Z' },
+  ];
+  incoming.games = [];
+  const m = mergeDB(base, incoming);
+  assert.equal(m.profiles.some((p) => p.id === 'z1'), false, 'same person as p1');
+  assert.equal(m.profiles.some((p) => p.id === 'z2'), true, 'another David');
 });

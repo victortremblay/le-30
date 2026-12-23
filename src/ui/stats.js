@@ -1,6 +1,7 @@
 // Statistiques: per-player summary, totals histogram, face distribution, game history.
 import { playerStats, gameSummaries, nameOf } from '../engine/stats.js';
 import { playerFeats } from '../engine/feats.js';
+import { fullName } from '../people.js';
 import { t, tn, fmtPercent, fmtNumber, fmtDate, plural } from '../i18n/index.js';
 import { h, die, dot } from './dom.js';
 
@@ -135,7 +136,12 @@ export function render(app, root) {
 
   root.append(
     picker,
-    h('section', { class: 'panel' }, summary, rows),
+    h('section', { class: 'panel' },
+      h('p', { class: 'fullname', dataset: { testid: 'stats-fullname' } }, (() => {
+        const p = db.profiles.find((x) => x.id === picked);
+        return p ? `${fullName(p)}${p.nickname ? ` · ${p.nickname}` : ''}` : '';
+      })()),
+      summary, rows),
     h('section', { class: 'panel' }, h('h2', null, t('stats.histTitle')), st.turns ? histogram(st) : h('p', { class: 'muted' }, t('stats.noTurns'))),
     h('section', { class: 'panel' }, h('h2', null, t('feats.title')), featsView(db, picked)),
     h('section', { class: 'panel' }, h('h2', null, t('stats.facesTitle')), facesView(st)),

@@ -250,3 +250,10 @@ textarea { font: inherit; font-family: ui-monospace, SFMono-Regular, Menlo, mono
 .pfull h2 { padding-top: 4px; }
 .p .proj { font-family: var(--body); font-size: .85rem; font-weight: 700; color: var(--muted); }
 .situation { padding: 10px 12px; border-radius: 10px; border: 1px dashed var(--accent); font-weight: 600; }
+
+/* ---------- Names (v2.1) */
+.namegrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.namegrid input:last-child { grid-column: 1 / -1; }
+.item .name { display: flex; flex-direction: column; }
+.item .nick { color: var(--muted); font-weight: 600; font-size: .9rem; }
+.fullname { font-family: var(--display); font-size: 1.25rem; line-height: 1.15; overflow-wrap: anywhere; }

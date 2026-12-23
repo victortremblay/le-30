@@ -1,5 +1,6 @@
 // Local storage, export and import. Never throws to the UI.
 import { punishStep } from './engine/rules.js';
+import { normalizeProfile, personKey } from './people.js';
 
 export const STORAGE_KEY = 'le30-v2';
 export const SCHEMA_VERSION = 1;
@@ -48,7 +49,9 @@ export function createStore(storage = defaultStorage()) {
   };
 }
 
-const normalize = (db) => ({ ...db, current: db.current ?? null, settings: { lang: null, ...(db.settings ?? {}) } });
+const normalize = (db) => ({
+  ...db, profiles: db.profiles.map(normalizeProfile), current: db.current ?? null, settings: { lang: null, ...(db.settings ?? {}) },
+});
 
 const isObj = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
 const isStr = (x) => typeof x === 'string' && x.length > 0;
@@ -78,7 +81,8 @@ const isGame = (g) => isObj(g) && isStr(g.id) && isDate(g.startedAt) && (g.ended
   && (g.mode === 'dice' || g.mode === 'quick')
   && Array.isArray(g.playerIds) && g.playerIds.every(isStr)
   && Array.isArray(g.turns) && g.turns.every(isTurn);
-const isProfile = (p) => isObj(p) && isStr(p.id) && isStr(p.name);
+const optStr = (x) => x === undefined || typeof x === 'string';
+const isProfile = (p) => isObj(p) && isStr(p.id) && isStr(p.name) && optStr(p.firstName) && optStr(p.lastName) && optStr(p.nickname);
 
 /** Shape check shared by load and import: anything that passes can be rendered without crashing. */
 function isDB(db) {
@@ -104,22 +108,21 @@ export function parseImport(text) {
   return { ok: true, db, summary: { profiles: db.profiles.length, games: db.games.length } };
 }
 
-const nameKey = (n) => n.trim().toLocaleLowerCase();
 
-/** Union by id; base wins on clashes. A new profile whose name matches an existing one
- *  (any case) is the same person: its games are remapped to the existing id.
+/** Union by id; base wins on clashes. A new profile with the same first and last names as an
+ *  existing one (any case) is the same person: its games are remapped to the existing id.
  *  The game in progress and settings stay those of base. */
 export function mergeDB(base, incoming) {
   const pIds = new Set(base.profiles.map((p) => p.id));
-  const byName = new Map(base.profiles.map((p) => [nameKey(p.name), p.id]));
+  const byName = new Map(base.profiles.map((p) => [personKey(p), p.id]));
   const map = new Map();
   const added = [];
   for (const p of incoming.profiles) {
     if (pIds.has(p.id)) continue;
-    const same = byName.get(nameKey(p.name));
+    const same = byName.get(personKey(p));
     if (same) { map.set(p.id, same); continue; }
-    added.push(p);
-    byName.set(nameKey(p.name), p.id);
+    added.push(normalizeProfile(p));
+    byName.set(personKey(p), p.id);
   }
   const id = (x) => map.get(x) ?? x;
   const remap = (g) => ({
