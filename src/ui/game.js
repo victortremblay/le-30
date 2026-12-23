@@ -117,7 +117,11 @@ function situationLine(app, playerId, remaining, total) {
   const mine = situationRecord(app.db, playerId, remaining, total);
   let text = null;
   if (mine.n >= MIN_SAMPLE) text = rate(mine, 'sit.failRate', 'sit.okRate', { name });
-  else if (mine.n >= 1) text = t('sit.count', { name, ok: mine.reached, n: mine.n });
+  else if (mine.n >= 1) {
+    text = mine.reached * 2 < mine.n || mine.reached === 0
+      ? t('sit.countFail', { name, fail: mine.n - mine.reached, n: mine.n })
+      : t('sit.countOk', { name, ok: mine.reached, n: mine.n });
+  }
   else {
     const all = situationRecord(app.db, null, remaining, total);
     if (all.n >= MIN_SAMPLE) text = rate(all, 'sit.groupFail', 'sit.groupOk', {});
@@ -471,10 +475,12 @@ export function render(app, root) {
       onToggle: () => { panelOpen = !panelOpen; rerender(); },
     });
   };
+  // The panel goes into the DOM before the turn body is built: quick entry repaints it while
+  // building, and a repaint of a detached panel would be lost.
   let panel = buildPanel();
+  root.replaceChildren(panel);
   repaintPanel = () => { const next = buildPanel(); panel.replaceWith(next); panel = next; };
-  root.replaceChildren(
-    panel,
+  root.append(
     state.winnerId ? winnerPanel(app, state, g) : turnPanel(app, state, g, rerender),
     journal(app, g, rerender),
   );

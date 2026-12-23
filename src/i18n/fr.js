@@ -190,7 +190,6 @@ export default {
   "game.allOut": "Tous les adversaires sont K.-O. : la punition s’arrête. Valide le tour pour finir la partie.",
   "sit.failRate": "{name} a manqué son coup {pct} du temps dans la même situation !",
   "sit.okRate": "{name} s’en est sorti {pct} du temps dans la même situation.",
-  "sit.count": "{name} a déjà été pogné là : {ok} fois sur {n}, ça a passé.",
   "sit.groupFail": "Dans cette situation, la gang a manqué son coup {pct} du temps.",
   "sit.groupOk": "Dans cette situation, la gang s’en est sortie {pct} du temps.",
   "feats.title": "Faits cocasses",
@@ -218,4 +217,6 @@ export default {
   "unit.rolls.other": "{n} lancers",
   "unit.reprises.one": "{n} reprise des 6 dés",
   "unit.reprises.other": "{n} reprises des 6 dés",
+  "sit.countFail": "{name} a déjà été pogné là : coup manqué {fail} fois sur {n}.",
+  "sit.countOk": "{name} a déjà été pogné là : coup réussi {ok} fois sur {n}.",
 };

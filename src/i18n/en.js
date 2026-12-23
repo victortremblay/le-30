@@ -190,7 +190,6 @@ export default {
   "game.allOut": "Every opponent is out: the punishment stops. Confirm the turn to end the game.",
   "sit.failRate": "{name} missed {pct} of the time from this exact spot!",
   "sit.okRate": "{name} made it {pct} of the time from this exact spot.",
-  "sit.count": "{name} has been here before: made it {ok} out of {n}.",
   "sit.groupFail": "From this exact spot, the group missed {pct} of the time.",
   "sit.groupOk": "From this exact spot, the group made it {pct} of the time.",
   "feats.title": "Fun facts",
@@ -218,4 +217,6 @@ export default {
   "unit.rolls.other": "{n} rolls",
   "unit.reprises.one": "{n} restart with 6 dice",
   "unit.reprises.other": "{n} restarts with 6 dice",
+  "sit.countFail": "{name} has been here before: missed {fail} out of {n}.",
+  "sit.countOk": "{name} has been here before: made it {ok} out of {n}.",
 };

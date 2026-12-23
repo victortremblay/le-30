@@ -53,7 +53,7 @@ test('player a: miracle, grand slam, kamikaze, close call, nemesis, careful styl
   assert.equal(f.closeCalls, 1);
   assert.deepEqual(f.nemesis, { id: 'b', dmg: 44 });
   assert.equal(f.avgRolls, 4);
-  assert.equal(f.style, 'careful');
+  assert.equal(f.style, null, 'only 2 dice turns: too few to label');
 });
 
 test('player b: comeback, all at once, longest punishment and reprise, daredevil', () => {
@@ -66,7 +66,7 @@ test('player b: comeback, all at once, longest punishment and reprise, daredevil
   assert.equal(f.reprises, 1);
   assert.equal(f.nemesis, null);
   assert.equal(f.avgRolls, 2);
-  assert.equal(f.style, 'daredevil');
+  assert.equal(f.style, null);
 });
 
 test('player c: the collapse and his nemesis', () => {
@@ -84,10 +84,17 @@ test('a player with no history: zeros and nulls, never NaN', () => {
   });
 });
 
-test('style middle between 2.5 and 3.5 rolls', () => {
-  const d = db();
-  d.games = [game('g', ['a', 'b'], [dice([[6, 6, 6], [6, 6, 6]], [0]), quick(30), dice([[6, 6], [6, 6], [6, 6]], [0])])];
-  const f = playerFeats(d, 'a');
-  assert.equal(f.avgRolls, 2.5);
-  assert.equal(f.style, 'middle');
+test('style labels from 5 dice turns: daredevil, middle, careful', () => {
+  const run = (rollsPerTurn) => {
+    const d = db();
+    const shapes = { 1: [[6, 6, 6, 6, 6, 6]], 2: [[6, 6, 6], [6, 6, 6]], 3: [[6, 6], [6, 6], [6, 6]], 4: [[6, 6], [6, 6], [6], [6]] };
+    const inputs = [];
+    for (const n of rollsPerTurn) inputs.push(dice(shapes[n], [0]), quick(30));
+    d.games = [game('g', ['a', 'b'], inputs)];
+    return playerFeats(d, 'a');
+  };
+  assert.equal(run([1, 2, 2, 2, 2]).style, 'daredevil');
+  assert.equal(run([2, 3, 3, 2, 3]).style, 'middle');
+  assert.equal(run([4, 4, 4, 3, 4]).style, 'careful');
+  assert.equal(run([1, 1, 1, 1]).style, null, '4 dice turns: no label yet');
 });

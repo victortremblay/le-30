@@ -2,6 +2,7 @@
 import { replay, punishStep } from './rules.js';
 import { pReach30 } from './proba.js';
 import { statesOf } from './situations.js';
+import { MIN_SAMPLE } from './comments/common.js';
 
 const allGames = (db) => (db.current ? [...db.games, db.current] : [...db.games]);
 
@@ -61,9 +62,8 @@ export function playerFeats(db, playerId) {
   }
   const worst = Object.entries(dmgBy).sort((x, y) => y[1] - x[1])[0];
   if (worst) f.nemesis = { id: worst[0], dmg: worst[1] };
-  if (diceTurns) {
-    f.avgRolls = rolls / diceTurns;
-    f.style = f.avgRolls < 2.5 ? 'daredevil' : f.avgRolls > 3.5 ? 'careful' : 'middle';
-  }
+  if (diceTurns) f.avgRolls = rolls / diceTurns;
+  // A label needs a real sample, like every other historical figure.
+  if (diceTurns >= MIN_SAMPLE) f.style = f.avgRolls < 2.5 ? 'daredevil' : f.avgRolls > 3.5 ? 'careful' : 'middle';
   return f;
 }

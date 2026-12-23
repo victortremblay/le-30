@@ -190,7 +190,6 @@ export default {
   "game.allOut": "Todos los rivales están fuera: el castigo termina. Confirma el turno para cerrar la partida.",
   "sit.failRate": "¡{name} falló el {pct} de las veces en esta misma situación!",
   "sit.okRate": "{name} lo logró el {pct} de las veces en esta misma situación.",
-  "sit.count": "{name} ya estuvo aquí: lo logró {ok} de {n} veces.",
   "sit.groupFail": "Desde esta misma situación, el grupo falló el {pct} de las veces.",
   "sit.groupOk": "Desde esta misma situación, el grupo lo logró el {pct} de las veces.",
   "feats.title": "Datos curiosos",
@@ -218,4 +217,6 @@ export default {
   "unit.rolls.other": "{n} tiradas",
   "unit.reprises.one": "{n} reinicio con 6 dados",
   "unit.reprises.other": "{n} reinicios con 6 dados",
+  "sit.countFail": "{name} ya estuvo aquí: falló {fail} de {n}.",
+  "sit.countOk": "{name} ya estuvo aquí: lo logró {ok} de {n}.",
 };

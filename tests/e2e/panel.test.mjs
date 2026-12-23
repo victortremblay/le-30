@@ -82,7 +82,24 @@ test('same situation: no line the first time, the record the second time', async
     await page.click(tid('turn-validate'));
     await page.click(tid('quick-switch')); await page.fill(tid('quick-total'), '30'); await page.click(tid('turn-validate'));
     await keep(page, [6, 6]); await keep(page, [6, 6]); await keep(page, [4]);
-    assert.match(await page.textContent(tid('situation-line')), /Anne.*0 fois sur 1/);
+    assert.match(await page.textContent(tid('situation-line')), /Anne.*coup manqué 1 fois sur 1/);
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+});
+
+test('final: the panel follows a total typed in quick entry', async () => {
+  const { browser, page, errors } = await openApp();
+  try {
+    await start(page, ['Anne', 'Ben']);
+    await page.click(tid('quick-switch'));
+    await page.fill(tid('quick-total'), '24');
+    assert.match(await rows(page).first().textContent(), /24.*−6/s);
+    await page.fill(tid('quick-total'), '34');
+    await page.fill(tid('quick-f'), '3');
+    assert.deepEqual(await kinds(page), ['thrower', 'target']);
+    assert.match(await rows(page).nth(1).textContent(), /Ben.*18.*−12/s);
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();

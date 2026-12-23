@@ -172,3 +172,14 @@ test('minor #13: merge matches profiles by name and remaps their games', () => {
   assert.equal(merged.turns[0].playerId, 'p1');
   assert.equal(merged.turns[0].hits[0].playerId, 'p2');
 });
+
+test('final: import rejects punishment rolls that cannot happen', () => {
+  for (const bad of [[7], ['x'], [2, 0, 1], 'nope']) {
+    const db = fixtureDB();
+    db.games[0].turns[0].punishRolls = bad;
+    assert.deepEqual(parseImport(JSON.stringify(db)), { ok: false, error: 'import.notLe30' }, JSON.stringify(bad));
+  }
+  const ok = fixtureDB();
+  ok.games[0].turns[0].punishRolls = [6, 4]; // cut short by a knockout: still a valid shape
+  assert.equal(parseImport(JSON.stringify(ok)).ok, true);
+});
