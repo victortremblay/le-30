@@ -81,7 +81,8 @@ test('dice-by-dice turns, punishment, quick fallback, win and undo', async () =>
 test('punishment reprise: all dice in hand are f', async () => {
   const { browser, page, errors } = await openApp();
   try {
-    for (const n of ['Anne', 'Ben']) await addProfile(page, n);
+    // Three players, so 36 points knock out Ben but not everyone (v2.1 stops a punishment once all are out).
+    for (const n of ['Anne', 'Ben', 'Cleo']) await addProfile(page, n);
     await page.click(tid('setup-start'));
     await keep(page, [6, 6, 6, 6, 6, 6]); // 36 -> target 6
     for (let i = 0; i < 6; i++) await page.click(tid('punish-plus'));
@@ -90,9 +91,9 @@ test('punishment reprise: all dice in hand are f', async () => {
     assert.equal((await page.textContent(tid('in-hand'))).trim(), '6');
     assert.ok(await page.isVisible(tid('reprise')));
     await page.click(tid('punish-confirm')); // zero
-    await page.click(tid('turn-validate'));
-    await page.waitForSelector(tid('winner')); // 36 points on Ben (30) -> Anne wins
-    assert.match(await page.textContent(tid('winner')), /Anne/);
+    await page.click(tid('turn-validate')); // 36: Ben (30) out, Cleo takes 6
+    assert.equal(Number(await page.locator(tid('score-row'), { hasText: 'Ben' }).locator(tid('score-pts')).textContent()), 0);
+    assert.equal(Number(await page.locator(tid('score-row'), { hasText: 'Cleo' }).locator(tid('score-pts')).textContent()), 24);
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();

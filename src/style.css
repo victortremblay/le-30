@@ -3,7 +3,7 @@
 :root {
   --bg: #eef1f4; --surface: #ffffff; --surface-2: #f5f7f9; --ink: #18202b; --muted: #5d6878; --line: #d5dbe3;
   --accent: #c4262e; --accent-ink: #ffffff; --accent-soft: #fbe7e8;
-  --good: #1f7a4d; --warn: #b26a00; --out: #9aa3af;
+  --good: #1f7a4d; --warn: #b26a00; --out: #9aa3af; --good-soft: #e2f3e9; --neutral-soft: #e6eaef;
   --pc-red: #d6333b; --pc-orange: #e0701b; --pc-amber: #c99400; --pc-green: #2f9a5c;
   --pc-teal: #12908e; --pc-blue: #2f6fd6; --pc-violet: #7a52cc; --pc-pink: #cf3f8c;
   --display: "Archivo Black", "Arial Black", Impact, sans-serif;
@@ -15,7 +15,7 @@
   :root:not([data-theme="light"]) {
     --bg: #12161c; --surface: #1b2129; --surface-2: #222a34; --ink: #e9edf2; --muted: #98a2b0; --line: #2c3440;
     --accent: #ef4b52; --accent-ink: #ffffff; --accent-soft: #3a1d20;
-    --good: #4cc488; --warn: #e8a33a; --out: #5f6977;
+    --good: #4cc488; --warn: #e8a33a; --out: #5f6977; --good-soft: #163527; --neutral-soft: #2a323d;
     --pc-red: #f0575e; --pc-orange: #f08a3c; --pc-amber: #e0b324; --pc-green: #4cc47e;
     --pc-teal: #2fbdb9; --pc-blue: #5b93f0; --pc-violet: #a283ea; --pc-pink: #ec6aae;
     color-scheme: dark;
@@ -24,7 +24,7 @@
 :root[data-theme="dark"] {
   --bg: #12161c; --surface: #1b2129; --surface-2: #222a34; --ink: #e9edf2; --muted: #98a2b0; --line: #2c3440;
   --accent: #ef4b52; --accent-ink: #ffffff; --accent-soft: #3a1d20;
-  --good: #4cc488; --warn: #e8a33a; --out: #5f6977;
+  --good: #4cc488; --warn: #e8a33a; --out: #5f6977; --good-soft: #163527; --neutral-soft: #2a323d;
   --pc-red: #f0575e; --pc-orange: #f08a3c; --pc-amber: #e0b324; --pc-green: #4cc47e;
   --pc-teal: #2fbdb9; --pc-blue: #5b93f0; --pc-violet: #a283ea; --pc-pink: #ec6aae;
   color-scheme: dark;
@@ -219,3 +219,34 @@ input[type="text"], textarea { font: inherit; color: var(--ink); background: var
 textarea { font: inherit; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .8rem; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; width: 100%; resize: vertical; }
 .import-result { display: flex; flex-direction: column; gap: 10px; }
 .import-result:empty { display: none; }
+
+/* ---------- Score panel (v2.1): sticky at the top of the game screen */
+.scorepanel {
+  position: sticky; top: env(safe-area-inset-top, 0px); z-index: 6;
+  margin-inline: -16px; margin-top: -20px;
+  background: var(--surface); border-bottom: 1px solid var(--line);
+  border-radius: 0 0 18px 18px; box-shadow: 0 8px 20px rgb(0 0 0 / .10);
+}
+.ptoggle { display: block; width: 100%; border: 0; border-radius: 0 0 18px 18px; background: transparent; text-align: left; padding: 8px 16px 4px; font-weight: 400; }
+.prows { display: flex; flex-direction: column; }
+.prow { display: flex; align-items: center; gap: 10px; min-height: 52px; border-top: 1px solid var(--line); }
+.prow:first-child { border-top: 0; }
+.prow.threat, .prow.next { border-top-style: dashed; opacity: .72; }
+.pname { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.pn { font-weight: 700; font-size: 1.06rem; line-height: 1.2; overflow-wrap: anywhere; }
+.prole { font-size: .82rem; color: var(--muted); line-height: 1.3; }
+.pfrom { font-family: var(--display); font-size: 1.1rem; color: var(--muted); }
+.parrow path, .pchev path { fill: none; stroke: var(--muted); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.pto { font-family: var(--display); font-size: 1.75rem; line-height: 1; min-width: 2.1ch; text-align: right; font-variant-numeric: tabular-nums; }
+.pto.loss { color: var(--accent); }
+.pto.gain { color: var(--good); }
+.pchip { font-weight: 700; font-size: .88rem; padding: 3px 8px; border-radius: 999px; min-width: 2.4em; text-align: center; }
+.pchip.loss { background: var(--accent-soft); color: var(--accent); }
+.pchip.gain { background: var(--good-soft); color: var(--good); }
+.pchip.same { background: var(--neutral-soft); color: var(--ink); }
+.phandle { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 6px 0 4px; font-size: .82rem; font-weight: 600; color: var(--muted); }
+.pchev.up { transform: rotate(180deg); }
+.pfull { display: flex; flex-direction: column; gap: 6px; padding: 0 16px 16px; }
+.pfull h2 { padding-top: 4px; }
+.p .proj { font-family: var(--body); font-size: .85rem; font-weight: 700; color: var(--muted); }
+.situation { padding: 10px 12px; border-radius: 10px; border: 1px dashed var(--accent); font-weight: 600; }

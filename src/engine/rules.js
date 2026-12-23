@@ -47,19 +47,22 @@ export function punishStep(inHand, count) {
   return { inHand: left, ended: false, reprise: false };
 }
 
-/** Sum of f obtained over a complete punishment; throws if the sequence is not a valid, finished one. */
+/** Sum of f obtained over a punishment; throws if the sequence is not valid.
+ *  A zero roll ends it, and only the last roll may be zero. The caller checks a sequence that
+ *  stops without a zero (allowed only once every opponent is out): `ended` says which it is. */
 function checkPunishRolls(punishRolls) {
   if (!Array.isArray(punishRolls) || punishRolls.length === 0) throw new RangeError('Punishment rolls missing');
   let inHand = DICE;
   let sum = 0;
+  let ended = false;
   punishRolls.forEach((c, i) => {
     const step = punishStep(inHand, c);
-    const last = i === punishRolls.length - 1;
-    if (step.ended !== last) throw new RangeError('Punishment must end with exactly one roll of zero');
+    if (step.ended && i !== punishRolls.length - 1) throw new RangeError('Only the last punishment roll may be zero');
+    ended = step.ended;
     sum += c;
     inHand = step.inHand;
   });
-  return sum;
+  return { sum, ended };
 }
 
 export function cascade(state, throwerId, damage) {
@@ -99,7 +102,14 @@ export function resolveTurn(state, input) {
   if (outcome === 'over') {
     if (mode === 'dice') {
       punishRolls = [...input.punishRolls];
-      fCount = checkPunishRolls(punishRolls);
+      const p = checkPunishRolls(punishRolls);
+      fCount = p.sum;
+      if (!p.ended) {
+        // Cut short: valid only when the damage so far knocks out every opponent still standing.
+        const standing = state.playerIds.filter((id) => id !== playerId && state.points[id] > 0).length;
+        const killed = cascade(state, playerId, face * fCount).hits.filter((x) => x.killed).length;
+        if (!standing || killed < standing) throw new RangeError('Punishment must end with a roll of zero');
+      }
     } else {
       fCount = input.fCount ?? 0;
       if (!Number.isInteger(fCount) || fCount < 0) throw new RangeError(`Invalid f count ${fCount}`);
