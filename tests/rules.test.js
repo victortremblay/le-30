@@ -129,3 +129,17 @@ test('replay: undo after a win restores the eliminated players', () => {
   assert.equal(s.points.c, 2);
   assert.equal(s.currentIdx, 0);
 });
+
+test('v2.1: a punishment may stop without a zero roll once every opponent is out', () => {
+  const ev = resolveTurn(state({ a: 30, b: 30 }), {
+    playerId: 'a', mode: 'dice', rolls: [[6, 6, 6, 6, 6, 6]], punishRolls: [5], at: AT,
+  });
+  assert.equal(ev.damage, 30);
+  assert.deepEqual(ev.hits, [{ playerId: 'b', dmg: 30, killed: true }]);
+});
+
+test('v2.1: an unfinished punishment is still refused while an opponent stands', () => {
+  assert.throws(() => resolveTurn(state({ a: 30, b: 30, c: 30 }), {
+    playerId: 'a', mode: 'dice', rolls: [[6, 6, 6, 6, 6, 6]], punishRolls: [5], at: AT,
+  }), RangeError);
+});

@@ -1,5 +1,9 @@
-// Game screen: scoreboard, turn entry (dice by dice or quick), punishment, live comments, journal.
-import { resolveTurn, replay, checkKeptRolls, punishStep, classifyTotal, START_POINTS } from '../engine/rules.js';
+// Game screen: score panel, turn entry (dice by dice or quick), punishment, live comments, journal.
+import { resolveTurn, replay, checkKeptRolls, punishStep, classifyTotal } from '../engine/rules.js';
+import { turnPreview } from '../engine/preview.js';
+import { situationRecord, isTense } from '../engine/situations.js';
+import { playerFeats } from '../engine/feats.js';
+import { renderPanel } from './panel.js';
 import { pReach30, pExact30Best } from '../engine/proba.js';
 import { playerStats, nameOf } from '../engine/stats.js';
 import { pickComment, MIN_SAMPLE } from '../engine/commentary.js';
@@ -10,6 +14,8 @@ import { h, die, dot, confirmInline } from './dom.js';
 // In-turn draft: memory only, reset whenever the game or its turn count changes.
 let draft = null;
 let lastCommentId = null;
+let panelOpen = false;
+let repaintPanel = () => {};
 
 function freshDraft(g, comment) {
   return {
@@ -35,14 +41,15 @@ function comment(app, moment, state, extra = {}) {
   const throwerId = extra.throwerId ?? state.playerIds[state.currentIdx];
   const victimId = extra.victimId !== undefined ? extra.victimId : nextAliveAfter(state, throwerId);
   const ctx = {
-    thrower: { name: nameFor(app, throwerId), stats: playerStats(app.db, throwerId) },
-    victim: victimId ? { name: nameFor(app, victimId), stats: playerStats(app.db, victimId) } : null,
+    thrower: { id: throwerId, name: nameFor(app, throwerId), stats: playerStats(app.db, throwerId), feats: playerFeats(app.db, throwerId) },
+    victim: victimId ? { id: victimId, name: nameFor(app, victimId), stats: playerStats(app.db, victimId), feats: playerFeats(app.db, victimId) } : null,
     face: null, inHand: null, total: 0, remaining: 6, pReach: null, damage: null, ...extra,
   };
   const c = pickComment(getLang(), moment, ctx, Math.random, lastCommentId);
   if (!c) return null;
   lastCommentId = c.id;
-  return { ...c, moment };
+  // Keep what produced it, so a language switch can pick the same moment again (spec 2.5).
+  return { ...c, moment, lang: getLang(), extra };
 }
 
 const keptTotal = (d) => checkKeptRolls(d.rolls);
@@ -75,27 +82,6 @@ function archiveCurrent(app) {
 
 // ---------- rendering
 
-function scoreboard(app, state, g) {
-  const done = !!state.winnerId;
-  return h('section', { class: 'panel', dataset: { testid: 'game' } },
-    h('div', { class: 'row' }, h('h2', { class: 'grow' }, t('game.scores')),
-      h('span', { class: 'muted small' }, t(g.mode === 'dice' ? 'setup.mode.dice' : 'setup.mode.quick'))),
-    h('div', { class: 'board' }, state.playerIds.map((id, i) => {
-      const p = state.points[id];
-      const out = p <= 0;
-      const cur = !done && i === state.currentIdx;
-      const pct = Math.max(0, Math.min(100, (p / START_POINTS) * 100));
-      const level = pct <= 20 ? 'crit' : pct <= 50 ? 'low' : '';
-      return h('div', { class: `p${cur ? ' cur' : ''}${out ? ' out' : ''}`, dataset: { testid: 'score-row' } },
-        h('div', { class: 'nm' }, dot(profile(app, id)?.color), h('span', null, nameFor(app, id)),
-          cur ? h('span', { class: 'tag' }, t('game.playing')) : null,
-          out ? h('span', { class: 'tag o' }, t('game.out')) : null,
-          done && id === state.winnerId ? h('span', { class: 'tag w' }, t('game.winnerTag')) : null),
-        h('div', { class: 'pts', dataset: { testid: 'score-pts' } }, String(p)),
-        h('div', { class: 'bar' }, h('span', { class: level, style: { width: `${pct}%` } })));
-    })));
-}
-
 /** One line about the thrower's past turns (spec: remarks from history during the turn). */
 function historyLine(app, playerId) {
   const st = playerStats(app.db, playerId);
@@ -107,8 +93,44 @@ function historyLine(app, playerId) {
     h('b', null, t('game.hist.label', { name: nameFor(app, playerId) })), ' ', parts.join(' · '));
 }
 
+/** What the panel shows for the turn so far. */
+function previewFor(state, d) {
+  const playerId = state.playerIds[state.currentIdx];
+  if (d.mode === 'quick') {
+    const ok = Number.isInteger(d.quickTotal) && d.quickTotal >= 6 && d.quickTotal <= 36;
+    const f = ok && d.quickTotal > 30 && Number.isInteger(d.quickF) && d.quickF > 0 ? d.quickF : 0;
+    return { total: ok ? d.quickTotal : null, preview: turnPreview(state, { playerId, total: ok ? d.quickTotal : null, punishSum: f, inHand: null, punishing: false }) };
+  }
+  const k = keptTotal(d);
+  const total = k.complete ? k.total : null;
+  return { total, preview: turnPreview(state, { playerId, total, punishSum: punishSum(d), inHand: d.inHand, punishing: d.phase === 'punish' }) };
+}
+
+/** "In the same situation" line, only at tense moments (spec 2.3). */
+function situationLine(app, playerId, remaining, total) {
+  if (!isTense(remaining, total)) return null;
+  const name = nameFor(app, playerId);
+  const rate = (rec, failKey, okKey, vars) => {
+    const fail = 1 - rec.reached / rec.n;
+    return fail >= 0.5 ? t(failKey, { ...vars, pct: fmtPercent(fail) }) : t(okKey, { ...vars, pct: fmtPercent(1 - fail) });
+  };
+  const mine = situationRecord(app.db, playerId, remaining, total);
+  let text = null;
+  if (mine.n >= MIN_SAMPLE) text = rate(mine, 'sit.failRate', 'sit.okRate', { name });
+  else if (mine.n >= 1) {
+    text = mine.reached * 2 < mine.n || mine.reached === 0
+      ? t('sit.countFail', { name, fail: mine.n - mine.reached, n: mine.n })
+      : t('sit.countOk', { name, ok: mine.reached, n: mine.n });
+  }
+  else {
+    const all = situationRecord(app.db, null, remaining, total);
+    if (all.n >= MIN_SAMPLE) text = rate(all, 'sit.groupFail', 'sit.groupOk', {});
+  }
+  return text ? h('p', { class: 'situation', dataset: { testid: 'situation-line' } }, text) : null;
+}
+
 function commentLine(d) {
-  return h('p', { class: 'comment', dataset: { testid: 'comment', moment: d.comment?.moment ?? '' }, 'aria-live': 'polite' }, d.comment?.text ?? '');
+  return h('p', { class: 'comment', dataset: { testid: 'comment', moment: d.comment?.moment ?? '', lang: d.comment?.lang ?? '' }, 'aria-live': 'polite' }, d.comment?.text ?? '');
 }
 
 function trayView(d) {
@@ -164,6 +186,7 @@ function keepPhase(app, state, d, rerender) {
   return [
     trayView(d),
     chanceView(d),
+    situationLine(app, state.playerIds[state.currentIdx], k.remaining, k.total),
     faces,
     h('div', { class: 'row' },
       h('button', { type: 'button', class: 'btn-ghost', dataset: { testid: 'roll-undo' }, disabled: !d.open.length && !d.rolls.length, onclick: undo }, t('game.undoDie')),
@@ -184,8 +207,11 @@ function punishPhase(app, state, d, rerender) {
     d.justReprised = step.reprise;
     d.count = 0;
     if (step.reprise) d.comment = comment(app, 'punishReprise', state, { face, inHand: 6 }) ?? d.comment;
-    if (step.ended) {
+    // The last opponent is out: the punishment stops, only validation remains (spec 2.2).
+    const allOut = !step.ended && previewFor(state, d).preview.allOut;
+    if (step.ended || allOut) {
       d.phase = 'review';
+      d.allOut = allOut;
       d.comment = comment(app, 'punishEnd', state, { face, damage: face * punishSum(d) }) ?? d.comment;
     }
     rerender();
@@ -249,6 +275,7 @@ function quickPhase(app, state, d, rerender, isFallback, setComment) {
     }
     if (!over) d.quickOverFace = null;
     previewBox.replaceChildren(previewView(app, state, d));
+    repaintPanel();
   }
   refresh();
   return [
@@ -313,6 +340,7 @@ function turnPanel(app, state, g, rerender) {
     d.comment = c;
     cl.textContent = c.text;
     cl.dataset.moment = c.moment;
+    cl.dataset.lang = c.lang;
   };
   let body;
   if (d.mode === 'quick') body = quickPhase(app, state, d, rerender, g.mode === 'dice', setComment);
@@ -322,9 +350,12 @@ function turnPanel(app, state, g, rerender) {
     const back = () => {
       if (d.punishRolls.length) { d.phase = 'punish'; d.punishRolls.pop(); d.inHand = inHandAfter(d.punishRolls); d.justReprised = false; }
       else { d.phase = 'keep'; d.open = d.rolls.pop(); }
+      d.allOut = false;
       rerender();
     };
-    body = [trayView(d), previewView(app, state, d), h('button', { type: 'button', class: 'btn-ghost', dataset: { testid: 'review-back' }, onclick: back }, t('game.undoDie'))];
+    body = [trayView(d),
+      d.allOut ? h('p', { class: 'note', dataset: { testid: 'all-out' } }, t('game.allOut')) : null,
+      previewView(app, state, d), h('button', { type: 'button', class: 'btn-ghost', dataset: { testid: 'review-back' }, onclick: back }, t('game.undoDie'))];
   }
   const switcher = g.mode === 'dice'
     ? h('button', { type: 'button', class: 'btn-ghost btn-small', dataset: { testid: d.mode === 'dice' ? 'quick-switch' : 'dice-switch' },
@@ -433,9 +464,23 @@ export function render(app, root) {
   if (!draft || draft.key !== `${g.id}:${g.turns.length}`) {
     draft = freshDraft(g, state.winnerId ? null : comment(app, 'turnStart', state));
   }
+  if (draft.comment && draft.comment.lang !== getLang()) {
+    draft.comment = comment(app, draft.comment.moment, state, draft.comment.extra) ?? null;
+  }
   const rerender = () => { root.replaceChildren(); render(app, root); };
-  root.replaceChildren(
-    scoreboard(app, state, g),
+  const buildPanel = () => {
+    const p = state.winnerId ? { total: null, preview: null } : previewFor(state, draft);
+    return renderPanel(app, state, p.preview, {
+      total: p.total, rollNumber: draft.rolls.length + 1, open: panelOpen,
+      onToggle: () => { panelOpen = !panelOpen; rerender(); },
+    });
+  };
+  // The panel goes into the DOM before the turn body is built: quick entry repaints it while
+  // building, and a repaint of a detached panel would be lost.
+  let panel = buildPanel();
+  root.replaceChildren(panel);
+  repaintPanel = () => { const next = buildPanel(); panel.replaceWith(next); panel = next; };
+  root.append(
     state.winnerId ? winnerPanel(app, state, g) : turnPanel(app, state, g, rerender),
     journal(app, g, rerender),
   );

@@ -1,5 +1,7 @@
 // Statistiques: per-player summary, totals histogram, face distribution, game history.
-import { playerStats, gameSummaries } from '../engine/stats.js';
+import { playerStats, gameSummaries, nameOf } from '../engine/stats.js';
+import { playerFeats } from '../engine/feats.js';
+import { fullName } from '../people.js';
 import { t, tn, fmtPercent, fmtNumber, fmtDate, plural } from '../i18n/index.js';
 import { h, die, dot } from './dom.js';
 
@@ -59,6 +61,29 @@ function facesView(stats) {
 const tile = (label, value) => h('div', { class: 'tile' }, h('span', { class: 'muted small' }, label), h('b', null, value));
 const rowItem = (label, value, testid) => h('div', { class: 'srow' }, h('span', null, label), h('b', { dataset: testid ? { testid } : null }, value));
 
+/** Fun facts: only the ones that happened (spec 2.4). */
+function featsView(db, id) {
+  const f = playerFeats(db, id);
+  const times = (n) => tn('unit.times', n);
+  const items = [
+    ['miracle6', f.miracle6.tries > 0, t('feats.miracle6.v', { made: f.miracle6.made, tries: f.miracle6.tries })],
+    ['comeback', f.comeback > 0, times(f.comeback)],
+    ['collapse', f.collapse > 0, times(f.collapse)],
+    ['grandSlam', f.grandSlam > 0, times(f.grandSlam)],
+    ['allAtOnce', f.allAtOnce > 0, times(f.allAtOnce)],
+    ['longestPunish', f.longestPunish >= 2, t('feats.longestPunish.v', { rolls: tn('unit.rolls', f.longestPunish), reprises: tn('unit.reprises', f.reprises) })],
+    ['kamikaze', f.kamikaze > 0, times(f.kamikaze)],
+    ['closeCalls', f.closeCalls > 0, times(f.closeCalls)],
+    ['nemesis', !!f.nemesis, f.nemesis ? t('feats.nemesis.v', { name: nameOf(db, f.nemesis.id) ?? t('player.deleted'), pts: tn('unit.points', f.nemesis.dmg) }) : ''],
+    ['style', !!f.style, f.style ? t(`feats.style.${f.style}`, { avg: fmtNumber(f.avgRolls, 1) }) : ''],
+  ].filter(([, show]) => show);
+  return h('div', { class: 'srows', dataset: { testid: 'feats' } },
+    items.length
+      ? items.map(([key, , value]) => h('div', { class: 'srow', dataset: { testid: `feat-${key}` } }, h('span', null, t(`feats.${key}`)), h('b', null, value)))
+      : h('p', { class: 'muted', dataset: { testid: 'feats-none' } }, t('feats.none')),
+    items.length ? h('p', { class: 'muted small' }, t('feats.diceOnly')) : null);
+}
+
 export function render(app, root) {
   const db = app.db;
   const played = db.games.length + (db.current && db.current.turns.length ? 1 : 0);
@@ -111,8 +136,14 @@ export function render(app, root) {
 
   root.append(
     picker,
-    h('section', { class: 'panel' }, summary, rows),
+    h('section', { class: 'panel' },
+      h('p', { class: 'fullname', dataset: { testid: 'stats-fullname' } }, (() => {
+        const p = db.profiles.find((x) => x.id === picked);
+        return p ? `${fullName(p)}${p.nickname ? ` · ${p.nickname}` : ''}` : '';
+      })()),
+      summary, rows),
     h('section', { class: 'panel' }, h('h2', null, t('stats.histTitle')), st.turns ? histogram(st) : h('p', { class: 'muted' }, t('stats.noTurns'))),
+    h('section', { class: 'panel' }, h('h2', null, t('feats.title')), featsView(db, picked)),
     h('section', { class: 'panel' }, h('h2', null, t('stats.facesTitle')), facesView(st)),
     h('section', { class: 'panel' }, h('h2', null, t('stats.historyTitle')), histList),
   );

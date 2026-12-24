@@ -112,3 +112,46 @@ test('final #7: elimination stats include the current turn, so the count is exac
   assert.match(killer.text(ctx, h), /sorti 3 joueurs/);
   assert.equal(killer.when(ctxWith({ eliminationsCaused: 2 }, { victim: { name: 'Marie', stats: zero() } })), false);
 });
+
+// ---- v2.1: comments built on fun facts
+const feats = (o = {}) => ({ miracle6: { tries: 0, made: 0 }, comeback: 0, collapse: 0, grandSlam: 0, allAtOnce: 0,
+  longestPunish: 0, reprises: 0, kamikaze: 0, closeCalls: 0, nemesis: null, avgRolls: null, style: null, ...o });
+const featCtx = (o = {}, extra = {}) => ({
+  thrower: { id: 'd', name: 'Dave', stats: zero(), feats: feats(o) },
+  victim: { id: 'm', name: 'Marie', stats: zero(), feats: feats({ nemesis: { id: 'd', dmg: 44 } }) },
+  face: 4, inHand: 6, total: 24, remaining: 1, pReach: 1 / 6, damage: null, ...extra,
+});
+const NEW_IDS = ['ts.kamikaze', 'ts.slam', 'ts.daredevil', 'ts.careful', 'p.nemesis', 'rp.marathon', 'r.comeback', 'b.comeback', 'b.miracle'];
+
+test('v2.1: every fun-fact template exists in the 3 languages and renders from facts', () => {
+  const ctx = featCtx({ kamikaze: 2, grandSlam: 1, style: 'daredevil', avgRolls: 2.2, longestPunish: 4, comeback: 3, miracle6: { tries: 7, made: 2 } });
+  for (const lang of LANGS) {
+    const h = helpersFor(lang);
+    for (const id of NEW_IDS) {
+      const c = COMMENTS[lang].find((x) => x.id === id);
+      assert.ok(c, `${lang}/${id} missing`);
+      if (id === 'ts.careful') continue; // needs the other style
+      if (id === 'r.comeback') continue; // rolling moment, checked below
+      assert.ok(c.when(ctx), `${lang}/${id} should apply`);
+      assert.doesNotMatch(c.text(ctx, h), /undefined|NaN|null|\{\w+\}/, `${lang}/${id}`);
+    }
+  }
+});
+
+test('v2.1: nemesis and miracle lines use the real names and counts', () => {
+  const ctx = featCtx({ miracle6: { tries: 7, made: 2 } });
+  const h = helpersFor('fr');
+  assert.match(COMMENTS.fr.find((x) => x.id === 'p.nemesis').text(ctx, h), /Dave.*Marie|Marie.*Dave/);
+  assert.match(COMMENTS.fr.find((x) => x.id === 'p.nemesis').text(ctx, h), /44/);
+  assert.match(COMMENTS.fr.find((x) => x.id === 'b.miracle').text(ctx, h), /2 fois sur 7/);
+});
+
+test('v2.1: fun-fact templates stay quiet without facts and never throw', () => {
+  const ctx = { ...ctxWith({}), thrower: { name: 'Dave', stats: zero() } }; // no feats at all
+  for (const lang of LANGS) {
+    for (const id of NEW_IDS) {
+      const c = COMMENTS[lang].find((x) => x.id === id);
+      assert.equal(c.when(ctx), false, `${lang}/${id}`);
+    }
+  }
+});

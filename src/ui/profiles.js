@@ -2,16 +2,13 @@
 import { t } from '../i18n/index.js';
 import { newId } from '../store.js';
 import { h, dot, PLAYER_COLORS, colorVar } from './dom.js';
+import { normalizeProfile, fullName, profileError } from '../people.js';
 
-const sameName = (a, b) => a.trim().toLocaleLowerCase() === b.trim().toLocaleLowerCase();
-
-/** Validates and creates a profile. Returns {profile} or {error}. */
-export function createProfile(app, name, color) {
-  const clean = name.trim();
-  if (!clean) return { error: t('players.err.empty') };
-  const clash = app.db.profiles.find((p) => sameName(p.name, clean));
-  if (clash) return { error: t('players.err.dup', { name: clash.name }) };
-  const profile = { id: newId(), name: clean, color, archived: false, createdAt: new Date().toISOString() };
+/** Validates and creates a profile from {firstName, lastName, nickname}. Returns {profile} or {error}. */
+export function createProfile(app, fields, color) {
+  const bad = profileError(app.db.profiles, fields);
+  if (bad) return { error: t(bad.key, bad.vars) };
+  const profile = normalizeProfile({ id: newId(), ...fields, color, archived: false, createdAt: new Date().toISOString() });
   app.db.profiles.push(profile);
   app.save();
   return { profile };
@@ -22,11 +19,25 @@ function nextColor(app) {
   return PLAYER_COLORS.find((c) => !used.has(c)) ?? PLAYER_COLORS[app.db.profiles.length % PLAYER_COLORS.length];
 }
 
-/** Name + color form. onAdded(profile) runs after a successful add. */
+/** First name, last name and nickname inputs. ids: {first, last, nick}; values: current fields. */
+function nameFields(ids, values, onEnter) {
+  const input = (id, testid, value, placeholder, maxlength) => {
+    const el = h('input', { type: 'text', id, maxlength, autocomplete: 'off', value: value ?? '', placeholder,
+      dataset: { testid }, 'aria-label': placeholder });
+    el.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); onEnter(); } });
+    return el;
+  };
+  const first = input(ids.first, ids.firstTest, values.firstName, t('players.firstPlaceholder'), '24');
+  const last = input(ids.last, ids.lastTest, values.lastName, t('players.lastPlaceholder'), '32');
+  const nick = input(ids.nick, ids.nickTest, values.nickname, t('players.nickPlaceholder'), '20');
+  const read = () => ({ firstName: first.value, lastName: last.value, nickname: nick.value });
+  const el = h('div', { class: 'namegrid' }, first, last, nick);
+  return { el, read, first, clear: () => { first.value = ''; last.value = ''; nick.value = ''; } };
+}
+
+/** Add-player form (Players and setup screens). onAdded(profile) runs after a successful add. */
 export function profileForm(app, onAdded) {
   let color = nextColor(app);
-  const input = h('input', { type: 'text', id: 'profile-name', maxlength: '24', autocomplete: 'off',
-    placeholder: t('players.namePlaceholder'), dataset: { testid: 'profile-name' }, 'aria-label': t('players.namePlaceholder') });
   const err = h('p', { class: 'error', dataset: { testid: 'profile-error' }, role: 'alert', hidden: true });
   const swatches = h('div', { class: 'swatches', role: 'group', 'aria-label': t('players.color') });
   const paint = () => swatches.replaceChildren(...PLAYER_COLORS.map((c) => h('button', {
@@ -35,44 +46,47 @@ export function profileForm(app, onAdded) {
   })));
   paint();
   const submit = () => {
-    const r = createProfile(app, input.value, color);
-    if (r.error) { err.textContent = r.error; err.hidden = false; input.focus(); return; }
+    const r = createProfile(app, fields.read(), color);
+    if (r.error) { err.textContent = r.error; err.hidden = false; fields.first.focus(); return; }
     err.hidden = true;
-    input.value = '';
+    fields.clear();
     onAdded(r.profile);
   };
-  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); submit(); } });
+  const fields = nameFields({ first: 'profile-name', firstTest: 'profile-name', last: 'profile-last', lastTest: 'profile-last', nick: 'profile-nick', nickTest: 'profile-nick' }, {}, submit);
   return h('div', { class: 'panel' },
     h('h2', null, t('players.add')),
-    h('div', { class: 'row' }, h('div', { class: 'grow' }, input),
+    fields.el,
+    h('p', { class: 'muted small' }, t('players.nickHelp')),
+    h('div', { class: 'row' }, swatches,
       h('button', { type: 'button', class: 'btn-primary btn-small', dataset: { testid: 'profile-add' }, onclick: submit }, t('players.addBtn'))),
-    swatches, err);
+    err);
 }
 
 function row(app, p, root) {
-  const nameEl = h('span', { class: 'name' }, p.name);
+  const nameEl = h('span', { class: 'name' }, h('span', null, fullName(p)),
+    p.nickname ? h('span', { class: 'nick' }, p.nickname) : null);
   const actions = h('div', { class: 'row' });
   const showActions = () => actions.replaceChildren(
-    h('button', { type: 'button', class: 'btn-ghost btn-small', dataset: { testid: 'profile-rename' }, onclick: startRename }, t('players.rename')),
+    h('button', { type: 'button', class: 'btn-ghost btn-small', dataset: { testid: 'profile-edit' }, onclick: startEdit }, t('players.edit')),
     h('button', { type: 'button', class: 'btn-ghost btn-small', dataset: { testid: 'profile-archive' }, onclick: toggle },
       p.archived ? t('players.restore') : t('players.archive')));
   function toggle() { p.archived = !p.archived; app.save(); render(app, root); }
-  function startRename() {
-    const input = h('input', { type: 'text', id: `rename-${p.id}`, value: p.name, maxlength: '24', 'aria-label': t('players.rename') });
+  function startEdit() {
     const err = h('p', { class: 'error', role: 'alert', hidden: true });
     const ok = () => {
-      const v = input.value.trim();
-      const clash = app.db.profiles.find((o) => o.id !== p.id && sameName(o.name, v));
-      if (!v) { err.textContent = t('players.err.empty'); err.hidden = false; return; }
-      if (clash) { err.textContent = t('players.err.dup', { name: clash.name }); err.hidden = false; return; }
-      p.name = v; app.save(); render(app, root);
+      const values = fields.read();
+      const bad = profileError(app.db.profiles, values, p.id);
+      if (bad) { err.textContent = t(bad.key, bad.vars); err.hidden = false; return; }
+      Object.assign(p, normalizeProfile({ ...p, ...values }));
+      app.save();
+      render(app, root);
     };
-    input.addEventListener('keydown', (e) => { if (e.key === 'Enter') ok(); if (e.key === 'Escape') render(app, root); });
-    nameEl.replaceChildren(input, err);
+    const fields = nameFields({ first: `edit-first-${p.id}`, firstTest: 'edit-first', last: `edit-last-${p.id}`, lastTest: 'edit-last', nick: `edit-nick-${p.id}`, nickTest: 'edit-nick' }, p, ok);
+    nameEl.replaceChildren(fields.el, err);
     actions.replaceChildren(
-      h('button', { type: 'button', class: 'btn-small', onclick: ok }, t('common.save')),
+      h('button', { type: 'button', class: 'btn-small', dataset: { testid: 'edit-save' }, onclick: ok }, t('common.save')),
       h('button', { type: 'button', class: 'btn-ghost btn-small', onclick: () => render(app, root) }, t('common.cancel')));
-    input.focus();
+    fields.first.focus();
   }
   showActions();
   return h('div', { class: `item${p.archived ? ' archived' : ''}`, dataset: { testid: 'profile-row' } }, dot(p.color), nameEl, actions);

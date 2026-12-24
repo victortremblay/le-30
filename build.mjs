@@ -27,6 +27,18 @@ ${page}
 
 await mkdir('dist', { recursive: true });
 await writeFile('dist/le-30-v2.html', page);
+// Complete document for the claude.ai artifact: title and search description in <head>.
+const head = page.match(/<title>[^<]*<\/title>\n<meta name="claude:search"[^>]*>\n/)[0];
+const artifact = `<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+${head}<style>:root{color-scheme:light}body{margin:0}img{max-width:100%}[hidden]{display:none!important}
+:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}</style>
+</head><body>
+${page.replace(head, '')}
+</body></html>
+`;
+await writeFile('dist/artifact.html', artifact);
 await writeFile('dist/preview.html', preview);
 console.log(`dist/le-30-v2.html ${(page.length / 1024).toFixed(1)} KB`);
 
@@ -52,6 +64,7 @@ const fontFaces = FONTS.map(([family, weight, src]) => `@font-face{font-family:"
 // Same page, minus the artifact's <title> and Google Fonts links (fonts are local here).
 const appBody = page
   .replace(/<title>[^<]*<\/title>\n?/, '')
+  .replace(/<meta name="claude:search"[^>]*>\n?/, '')
   .replace(/<link [^>]*fonts\.(googleapis|gstatic)\.com[^>]*>\n?/g, '');
 const pwaIndex = `<!doctype html>
 <html lang="fr"><head><meta charset="utf-8">
